@@ -1,4 +1,6 @@
-import typing
+from collections.abc import Callable
+import math
+
 from phoenix6 import BaseStatusSignal
 from phoenix6.configs import CANcoderConfiguration, TalonFXConfiguration
 from phoenix6.configs.talon_fx_configs import (
@@ -7,269 +9,236 @@ from phoenix6.configs.talon_fx_configs import (
     Slot0Configs,
     StaticFeedforwardSignValue,
 )
-from phoenix6.controls import (
-    MotionMagicVoltage,
-    VelocityTorqueCurrentFOC,
-)
-from phoenix6.hardware.talon_fx import TalonFX
+from phoenix6.controls import MotionMagicVoltage, VelocityTorqueCurrentFOC
 from phoenix6.hardware.cancoder import CANcoder
+from phoenix6.hardware.talon_fx import TalonFX
 from phoenix6.sim.cancoder_sim_state import CANcoderSimState
 from phoenix6.sim.talon_fx_sim_state import TalonFXSimState
 from pykit.logger import Logger
 from wpimath import Rotation2d
-from subsystems.drive.swervemoduleio import SwerveModuleIO, SwerveModuleConfigParams
-from util.phoenixutil import PhoenixUtil, try_until_ok
 
 from constants import (
-    kRobotUpdateFrequency,
-    kRobotUpdatePeriod,
-    kRobotDiagnosticUpdateFrequency,
+    ROBOT_DIAGNOSTIC_UPDATE_FREQUENCY,
+    ROBOT_UPDATE_FREQUENCY,
+    ROBOT_UPDATE_PERIOD,
 )
 from constants.drive import (
-    kDrivePGain,
-    kDriveIGain,
-    kDriveDGain,
-    kDriveVGain,
-    kSteerPGain,
-    kSteerIGain,
-    kSteerDGain,
-    kSteerVGain,
-    kSteerSGain,
-    kDriveCurrentLimit,
-    kSteerCurrentLimit,
+    DRIVE_CURRENT_LIMIT,
+    DRIVE_PID,
+    STEER_CURRENT_LIMIT,
+    STEER_PID,
+    SwerveModuleConfig,
 )
-
-from constants.math import kRadiansPerRevolution
+from subsystems.drive.swervemoduleio import SwerveModuleIO
+from util import phoenixutil
 
 
 class SwerveModuleIOCTRE(SwerveModuleIO):
-    """
-    Implementation of SwerveModule for the SDS swerve modules
-    https://www.swervedrivespecialties.com/collections/kits/products/mk4-swerve-module
-        driveMotor: Kraken X60 Motor (with built-in encoder) attached to wheel through gearing
-        steerMotor: Falcon 500 Motor (with built-in encoder) attached to swerve through gearing
-        swerveEncoder: CANCoder
-    """
+    """CTRE TalonFX + CANcoder hardware implementation of `SwerveModuleIO`."""
 
-    driveConfig: TalonFXConfiguration = TalonFXConfiguration()
-    steerConfig: TalonFXConfiguration = TalonFXConfiguration()
-
-    steerRequest: MotionMagicVoltage = MotionMagicVoltage(0)
-    driveRequest: VelocityTorqueCurrentFOC = VelocityTorqueCurrentFOC(0)
-
-    # pylint: disable-next=too-many-statements
-    def __init__(self, name: str, config: SwerveModuleConfigParams) -> None:
-        SwerveModuleIO.__init__(self, name)
+    # pylint: disable-next=too-many-instance-attributes, too-many-statements
+    def __init__(self, name: str, config: SwerveModuleConfig) -> None:
+        super().__init__(name)
         print(f"Initializing swerve module: {self.name}")
         self.config = config
-        self.driveMotor = TalonFX(config.driveMotorID, config.canbus)
-        self.steerMotor = TalonFX(config.steerMotorID, config.canbus)
-        self.swerveEncoder = CANcoder(config.swerveEncoderID, config.canbus)
+        self.encoder_offset = config.encoder_offset
+        self.drive_motor = TalonFX(config.drive_motor_id, config.canbus)
+        self.steer_motor = TalonFX(config.steer_motor_id, config.canbus)
+        self.swerve_encoder = CANcoder(config.encoder_id, config.canbus)
+        self.steer_request = MotionMagicVoltage(0)
+        self.drive_request = VelocityTorqueCurrentFOC(0)
 
-        self.encoderOffset = config.swerveEncoderOffset
-
-        self.driveConfig.motor_output.neutral_mode = NeutralModeValue.BRAKE
-        self.driveConfig.slot0 = (
+        drive_config = TalonFXConfiguration()
+        drive_config.motor_output.neutral_mode = NeutralModeValue.BRAKE
+        drive_config.slot0 = (
             Slot0Configs()
-            .with_k_p(kDrivePGain)
-            .with_k_i(kDriveIGain)
-            .with_k_d(kDriveDGain)
-            .with_k_v(kDriveVGain)
+            .with_k_p(DRIVE_PID.p)
+            .with_k_i(DRIVE_PID.i)
+            .with_k_d(DRIVE_PID.d)
+            .with_k_v(DRIVE_PID.v)
         )
-        self.driveConfig.feedback.sensor_to_mechanism_ratio = config.driveGearing
-        self.driveConfig.current_limits = kDriveCurrentLimit
-        self.driveConfig.motor_output.inverted = (
+        drive_config.feedback.sensor_to_mechanism_ratio = config.drive_gearing
+        drive_config.current_limits = DRIVE_CURRENT_LIMIT
+        drive_config.motor_output.inverted = (
             InvertedValue.COUNTER_CLOCKWISE_POSITIVE
-            if config.driveMotorInverted
+            if config.drive_inverted
             else InvertedValue.CLOCKWISE_POSITIVE
         )
-        try_until_ok(
+        phoenixutil.try_until_ok(
             5,
-            lambda: self.driveMotor.configurator.apply(self.driveConfig, 0.25),
+            lambda: self.drive_motor.configurator.apply(drive_config, 0.25),
             f"{name} drive config",
         )
-        try_until_ok(
-            5, lambda: self.driveMotor.set_position(0, 0.25), f"{name} drive zero"
+        phoenixutil.try_until_ok(
+            5, lambda: self.drive_motor.set_position(0, 0.25), f"{name} drive zero"
         )
 
-        self.steerConfig.motor_output.neutral_mode = NeutralModeValue.COAST
-        self.steerConfig.slot0 = (
+        steer_config = TalonFXConfiguration()
+        steer_config.motor_output.neutral_mode = NeutralModeValue.COAST
+        steer_config.slot0 = (
             Slot0Configs()
-            .with_k_p(kSteerPGain)
-            .with_k_i(kSteerIGain)
-            .with_k_d(kSteerDGain)
-            .with_k_v(kSteerVGain)
-            .with_k_s(kSteerSGain)
+            .with_k_p(STEER_PID.p)
+            .with_k_i(STEER_PID.i)
+            .with_k_d(STEER_PID.d)
+            .with_k_v(STEER_PID.v)
+            .with_k_s(STEER_PID.s)
             .with_k_a(0)
             .with_static_feedforward_sign(
                 StaticFeedforwardSignValue.USE_CLOSED_LOOP_SIGN
             )
         )
-        self.steerConfig.torque_current.peak_forward_torque_current = 40
-        self.steerConfig.torque_current.peak_reverse_torque_current = 40
-        self.steerConfig.motion_magic.motion_magic_cruise_velocity = (
-            100 / config.steerGearing
+        steer_config.torque_current.peak_forward_torque_current = 40
+        steer_config.torque_current.peak_reverse_torque_current = 40
+        steer_config.motion_magic.motion_magic_cruise_velocity = (
+            100 / config.steer_gearing
         )
-        self.steerConfig.motion_magic.motion_magic_acceleration = (
-            self.steerConfig.motion_magic.motion_magic_cruise_velocity / 0.1
+        steer_config.motion_magic.motion_magic_acceleration = (
+            steer_config.motion_magic.motion_magic_cruise_velocity / 0.1
         )
-        self.steerConfig.motion_magic.motion_magic_expo_k_v = 0.12 * config.steerGearing
-        self.steerConfig.motion_magic.motion_magic_expo_k_a = 0.1
-        self.steerConfig.closed_loop_ramps.torque_closed_loop_ramp_period = (
-            kRobotUpdatePeriod
+        steer_config.motion_magic.motion_magic_expo_k_v = 0.12 * config.steer_gearing
+        steer_config.motion_magic.motion_magic_expo_k_a = 0.1
+        steer_config.closed_loop_ramps.torque_closed_loop_ramp_period = (
+            ROBOT_UPDATE_PERIOD
         )
-        # optionally fuse the cancoder to the steer motor
-        self.steerConfig.feedback.sensor_to_mechanism_ratio = config.steerGearing
-        self.steerConfig.closed_loop_general.continuous_wrap = True
-        self.steerConfig.current_limits = kSteerCurrentLimit
-        self.steerConfig.motor_output.inverted = (
+        steer_config.feedback.sensor_to_mechanism_ratio = config.steer_gearing
+        steer_config.closed_loop_general.continuous_wrap = True
+        steer_config.current_limits = STEER_CURRENT_LIMIT
+        steer_config.motor_output.inverted = (
             InvertedValue.COUNTER_CLOCKWISE_POSITIVE
-            if config.steerMotorInverted
+            if config.steer_inverted
             else InvertedValue.CLOCKWISE_POSITIVE
         )
-        try_until_ok(
+        phoenixutil.try_until_ok(
             5,
-            lambda: self.steerMotor.configurator.apply(self.steerConfig, 0.25),
+            lambda: self.steer_motor.configurator.apply(steer_config, 0.25),
             f"{name} steer config",
         )
 
-        self.cancoderConfig = CANcoderConfiguration()
-        self.cancoderConfig.magnet_sensor.magnet_offset = -config.swerveEncoderOffset
-        self.cancoderConfig.magnet_sensor.absolute_sensor_discontinuity_point = 0.5
-
-        try_until_ok(
+        cancoder_config = CANcoderConfiguration()
+        cancoder_config.magnet_sensor.magnet_offset = -config.encoder_offset
+        cancoder_config.magnet_sensor.absolute_sensor_discontinuity_point = 0.5
+        phoenixutil.try_until_ok(
             5,
-            lambda: self.swerveEncoder.configurator.apply(self.cancoderConfig, 0.25),
+            lambda: self.swerve_encoder.configurator.apply(cancoder_config, 0.25),
             f"{name} CANcoder config",
         )
-        try_until_ok(
+        phoenixutil.try_until_ok(
             5,
-            lambda: self.steerMotor.set_position(
-                self.swerveEncoder.get_position().value, 0.25
+            lambda: self.steer_motor.set_position(
+                self.swerve_encoder.get_position().value, 0.25
             ),
             f"{name} steer seed position",
         )
 
-        self.drivePosition = self.driveMotor.get_position()
-        self.driveVelocity = self.driveMotor.get_velocity()
-        self.driveApplied = self.driveMotor.get_motor_voltage()
-        self.driveSupplyCurrent = self.driveMotor.get_supply_current()
-        self.driveTorqueCurrent = self.driveMotor.get_torque_current()
+        self.drive_position = self.drive_motor.get_position()
+        self.drive_velocity = self.drive_motor.get_velocity()
+        self.drive_applied = self.drive_motor.get_motor_voltage()
+        self.drive_supply_current = self.drive_motor.get_supply_current()
+        self.drive_torque_current = self.drive_motor.get_torque_current()
 
-        self.steerPosition = self.steerMotor.get_position()
-        self.steerVelocity = self.steerMotor.get_velocity()
-        self.steerApplied = self.steerMotor.get_motor_voltage()
-        self.steerSupplyCurrent = self.steerMotor.get_supply_current()
-        self.steerTorqueCurrent = self.steerMotor.get_torque_current()
+        self.steer_position = self.steer_motor.get_position()
+        self.steer_velocity = self.steer_motor.get_velocity()
+        self.steer_applied = self.steer_motor.get_motor_voltage()
+        self.steer_supply_current = self.steer_motor.get_supply_current()
+        self.steer_torque_current = self.steer_motor.get_torque_current()
 
-        self.steerAbsolutePosition = self.swerveEncoder.get_absolute_position()
+        self.steer_absolute_position = self.swerve_encoder.get_absolute_position()
 
-        # Control-critical signals at full rate
         BaseStatusSignal.set_update_frequency_for_all(
-            kRobotUpdateFrequency,
-            self.drivePosition,
-            self.driveVelocity,
-            self.steerPosition,
-            self.steerVelocity,
-            self.steerAbsolutePosition,
+            ROBOT_UPDATE_FREQUENCY,
+            self.drive_position,
+            self.drive_velocity,
+            self.steer_position,
+            self.steer_velocity,
+            self.steer_absolute_position,
         )
-        # Diagnostic signals at reduced rate (logging only, not used for control)
         BaseStatusSignal.set_update_frequency_for_all(
-            kRobotDiagnosticUpdateFrequency,
-            self.driveApplied,
-            self.driveSupplyCurrent,
-            self.driveTorqueCurrent,
-            self.steerApplied,
-            self.steerSupplyCurrent,
-            self.steerTorqueCurrent,
+            ROBOT_DIAGNOSTIC_UPDATE_FREQUENCY,
+            self.drive_applied,
+            self.drive_supply_current,
+            self.drive_torque_current,
+            self.steer_applied,
+            self.steer_supply_current,
+            self.steer_torque_current,
         )
 
-        PhoenixUtil.register_signals(
+        phoenixutil.register_signals(
             config.canbus,
-            self.drivePosition,
-            self.driveVelocity,
-            self.driveApplied,
-            self.driveSupplyCurrent,
-            self.driveTorqueCurrent,
-            self.steerPosition,
-            self.steerVelocity,
-            self.steerApplied,
-            self.steerSupplyCurrent,
-            self.steerTorqueCurrent,
-            self.steerAbsolutePosition,
+            self.drive_position,
+            self.drive_velocity,
+            self.drive_applied,
+            self.drive_supply_current,
+            self.drive_torque_current,
+            self.steer_position,
+            self.steer_velocity,
+            self.steer_applied,
+            self.steer_supply_current,
+            self.steer_torque_current,
+            self.steer_absolute_position,
         )
 
-        # Suppress unused default status frames to reduce CAN bus traffic
-        self.driveMotor.optimize_bus_utilization()
-        self.steerMotor.optimize_bus_utilization()
-        self.swerveEncoder.optimize_bus_utilization()
-
+        self.drive_motor.optimize_bus_utilization()
+        self.steer_motor.optimize_bus_utilization()
+        self.swerve_encoder.optimize_bus_utilization()
         print("... Done")
 
     def set_swerve_angle(self, swerve_angle: Rotation2d) -> None:
-        steer_encoder_pulses = swerve_angle.radians() / kRadiansPerRevolution
-        self.steerMotor.set_position(steer_encoder_pulses)
+        self.steer_motor.set_position(swerve_angle.radians() / math.tau)
 
     def set_swerve_angle_target(self, swerve_angle_target: Rotation2d) -> None:
-        steer_encoder_target = swerve_angle_target.radians() / kRadiansPerRevolution
-        Logger.record_output(f"Drive/{self.name}/AngleTarget", steer_encoder_target)
-        self.steerMotor.set_control(
-            self.steerRequest.with_position(steer_encoder_target)
-        )
+        target_rotations = swerve_angle_target.radians() / math.tau
+        Logger.record_output(f"Drive/{self.name}/AngleTarget", target_rotations)
+        self.steer_motor.set_control(self.steer_request.with_position(target_rotations))
 
     def set_wheel_linear_velocity_target(
         self, wheel_linear_velocity_target: float
     ) -> None:
-        drive_encoder_target = wheel_linear_velocity_target / kRadiansPerRevolution
-        Logger.record_output(f"Drive/{self.name}/DriveTarget", drive_encoder_target)
-        self.driveMotor.set_control(
-            self.driveRequest.with_velocity(drive_encoder_target)
-        )
+        target_rps = wheel_linear_velocity_target / math.tau
+        Logger.record_output(f"Drive/{self.name}/DriveTarget", target_rps)
+        self.drive_motor.set_control(self.drive_request.with_velocity(target_rps))
 
     def get_simulator(
         self,
     ) -> tuple[
-        typing.Callable[[], TalonFXSimState],
-        typing.Callable[[], TalonFXSimState],
-        typing.Callable[[], CANcoderSimState],
+        Callable[[], TalonFXSimState],
+        Callable[[], TalonFXSimState],
+        Callable[[], CANcoderSimState],
     ]:
         return (
-            (lambda: self.driveMotor.sim_state),
-            (lambda: self.steerMotor.sim_state),
-            (lambda: self.swerveEncoder.sim_state),
+            lambda: self.drive_motor.sim_state,
+            lambda: self.steer_motor.sim_state,
+            lambda: self.swerve_encoder.sim_state,
         )
 
     def update_inputs(self, inputs: SwerveModuleIO.SwerveModuleIOInputs) -> None:
         inputs.driveconnected = BaseStatusSignal.is_all_good(
-            self.drivePosition,
-            self.driveVelocity,
-            self.driveApplied,
-            self.driveSupplyCurrent,
-            self.driveTorqueCurrent,
+            self.drive_position,
+            self.drive_velocity,
+            self.drive_applied,
+            self.drive_supply_current,
+            self.drive_torque_current,
         )
         inputs.steerconnected = BaseStatusSignal.is_all_good(
-            self.steerPosition,
-            self.steerVelocity,
-            self.steerApplied,
-            self.steerSupplyCurrent,
-            self.steerTorqueCurrent,
+            self.steer_position,
+            self.steer_velocity,
+            self.steer_applied,
+            self.steer_supply_current,
+            self.steer_torque_current,
         )
         inputs.encoderconnected = BaseStatusSignal.is_all_good(
-            self.steerAbsolutePosition
+            self.steer_absolute_position
         )
 
-        inputs.drive_position = self.drivePosition.value * kRadiansPerRevolution
-        inputs.drive_velocity = self.driveVelocity.value * kRadiansPerRevolution
-        inputs.drive_applied = self.driveApplied.value
-        inputs.drive_supply_current = self.driveSupplyCurrent.value
-        inputs.drive_torque_current = self.driveTorqueCurrent.value
+        inputs.drive_position = self.drive_position.value * math.tau
+        inputs.drive_velocity = self.drive_velocity.value * math.tau
+        inputs.drive_applied = self.drive_applied.value
+        inputs.drive_supply_current = self.drive_supply_current.value
+        inputs.drive_torque_current = self.drive_torque_current.value
 
-        inputs.turn_position = self.steerPosition.value * kRadiansPerRevolution
-        inputs.turn_velocity = self.steerVelocity.value * kRadiansPerRevolution
-        inputs.turn_applied = self.steerApplied.value
-        inputs.turn_supply_current = self.steerSupplyCurrent.value
-        inputs.turn_torque_current = self.steerTorqueCurrent.value
+        inputs.turn_position = self.steer_position.value * math.tau
+        inputs.turn_velocity = self.steer_velocity.value * math.tau
+        inputs.turn_applied = self.steer_applied.value
+        inputs.turn_supply_current = self.steer_supply_current.value
+        inputs.turn_torque_current = self.steer_torque_current.value
 
-        inputs.turn_absolute_position = (
-            self.steerAbsolutePosition.value * kRadiansPerRevolution
-        )
+        inputs.turn_absolute_position = self.steer_absolute_position.value * math.tau

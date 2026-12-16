@@ -1,13 +1,12 @@
 import os
 
-from commands2.button import CommandXboxController
-from pykit.networktables.loggednetworkchooser import LoggedNetworkChooser
-
 import commands2
 import commands2.cmd as Commands
 import wpilib
 from wpimath import Pose2d
 from wpiutil import Alert
+
+from pykit.networktables.loggednetworkchooser import LoggedNetworkChooser
 
 try:
     from pathplannerlib.auto import PathPlannerAuto
@@ -19,232 +18,115 @@ from commands.drive.absoluterelativedrive import AbsoluteRelativeDrive
 from commands.drive.anglealign import AngleAlignDrive
 from commands.resetdrive import ResetDrive
 from commands.resetgyro import ResetGyro
+from constants import ROBOT_MODE, RobotMode
+from constants.drive import SWERVE_MODULES
+from constants.field import AUTO_DURATION
+from constants.vision import CAMERAS
 from operatorinterface import OperatorInterface
 from preflight import PreflightChecklist
 from robotstate import RobotState
 from subsystems.drive.driveio import DriveIO
 from subsystems.drive.driveiopigeon import DriveIOPigeon
 from subsystems.drive.drivesubsystem import DriveSubsystem
-from subsystems.drive.swervemoduleio import SwerveModuleConfigParams, SwerveModuleIO
+from subsystems.drive.swervemoduleio import SwerveModuleIO
 from subsystems.drive.swervemoduleiosim import SwerveModuleIOSim
 from subsystems.drive.swervemoduleiotalonfx import SwerveModuleIOCTRE
 from subsystems.vision.visionio import VisionSubsystemIO
 from subsystems.vision.visioniolimelight import VisionSubsystemIOLimelight
 from subsystems.vision.visioniosim import VisionSubsystemIOSim
 from subsystems.vision.visionsubsystem import VisionSubsystem
-
-from constants import RobotModes, kRobotMode
-from constants.drive import (
-    kBackLeftAbsoluteEncoderOffset,
-    kBackLeftDriveInverted,
-    kBackLeftDriveMotorId,
-    kBackLeftModuleName,
-    kBackLeftSteerEncoderId,
-    kBackLeftSteerInverted,
-    kBackLeftSteerMotorId,
-    kBackRightAbsoluteEncoderOffset,
-    kBackRightDriveInverted,
-    kBackRightDriveMotorId,
-    kBackRightModuleName,
-    kBackRightSteerEncoderId,
-    kBackRightSteerInverted,
-    kBackRightSteerMotorId,
-    kCANivoreCANBus,
-    kDriveGearingRatio,
-    kFrontLeftAbsoluteEncoderOffset,
-    kFrontLeftDriveInverted,
-    kFrontLeftDriveMotorId,
-    kFrontLeftModuleName,
-    kFrontLeftSteerEncoderId,
-    kFrontLeftSteerInverted,
-    kFrontLeftSteerMotorId,
-    kFrontRightAbsoluteEncoderOffset,
-    kFrontRightDriveInverted,
-    kFrontRightDriveMotorId,
-    kFrontRightModuleName,
-    kFrontRightSteerEncoderId,
-    kFrontRightSteerInverted,
-    kFrontRightSteerMotorId,
-    kSteerGearingRatioMk5i,
-)
-from constants.field import kAutoDuration
-from constants.vision import (
-    kRobotToBLCameraTransform,
-    kRobotToBRCameraTransform,
-    kRobotToFLCameraTransform,
-    kRobotToFRCameraTransform,
-)
+from util import fliputil
 from util.alertutil import get_or_create_alert
-from util.fliputil import FlipUtil
 from util.logtunablenumber import AutoUpdateGroup, LoggedTunableNumber
-
-_CAMERA_CONFIGS = (
-    ("limelight-fl", kRobotToFLCameraTransform),
-    ("limelight-fr", kRobotToFRCameraTransform),
-    ("limelight-bl", kRobotToBLCameraTransform),
-    ("limelight-br", kRobotToBRCameraTransform),
-)
 
 
 class RobotContainer:
-    """
-    This class is where the bulk of the robot should be declared. Since Command-based is a
-    "declarative" paradigm, very little robot logic should actually be handled in the :class:`.Robot`
-    periodic methods (other than the scheduler calls). Instead, the structure of the robot (including
-    subsystems, commands, and button mappings) should be declared here.
-    """
+    """Declares subsystems, autonomous chooser, alerts, and controller bindings."""
 
-    # pylint: disable-next=too-many-statements
     def __init__(self) -> None:
-        module_configs = (
-            (
-                kFrontLeftModuleName,
-                SwerveModuleConfigParams(
-                    kFrontLeftDriveMotorId,
-                    kFrontLeftDriveInverted,
-                    kDriveGearingRatio,
-                    kFrontLeftSteerMotorId,
-                    kFrontLeftSteerInverted,
-                    kSteerGearingRatioMk5i,
-                    kFrontLeftSteerEncoderId,
-                    kFrontLeftAbsoluteEncoderOffset,
-                    kCANivoreCANBus,
-                ),
-            ),
-            (
-                kFrontRightModuleName,
-                SwerveModuleConfigParams(
-                    kFrontRightDriveMotorId,
-                    kFrontRightDriveInverted,
-                    kDriveGearingRatio,
-                    kFrontRightSteerMotorId,
-                    kFrontRightSteerInverted,
-                    kSteerGearingRatioMk5i,
-                    kFrontRightSteerEncoderId,
-                    kFrontRightAbsoluteEncoderOffset,
-                    kCANivoreCANBus,
-                ),
-            ),
-            (
-                kBackLeftModuleName,
-                SwerveModuleConfigParams(
-                    kBackLeftDriveMotorId,
-                    kBackLeftDriveInverted,
-                    kDriveGearingRatio,
-                    kBackLeftSteerMotorId,
-                    kBackLeftSteerInverted,
-                    kSteerGearingRatioMk5i,
-                    kBackLeftSteerEncoderId,
-                    kBackLeftAbsoluteEncoderOffset,
-                    kCANivoreCANBus,
-                ),
-            ),
-            (
-                kBackRightModuleName,
-                SwerveModuleConfigParams(
-                    kBackRightDriveMotorId,
-                    kBackRightDriveInverted,
-                    kDriveGearingRatio,
-                    kBackRightSteerMotorId,
-                    kBackRightSteerInverted,
-                    kSteerGearingRatioMk5i,
-                    kBackRightSteerEncoderId,
-                    kBackRightAbsoluteEncoderOffset,
-                    kCANivoreCANBus,
-                ),
-            ),
-        )
+        drive_io: DriveIO
+        module_ios: tuple[
+            SwerveModuleIO, SwerveModuleIO, SwerveModuleIO, SwerveModuleIO
+        ]
+        vision_ios: list[VisionSubsystemIO]
 
-        match kRobotMode:
-            case RobotModes.REAL:
-                self.drive = DriveSubsystem(
-                    DriveIOPigeon(),
-                    (
-                        SwerveModuleIOCTRE(*module_configs[0]),
-                        SwerveModuleIOCTRE(*module_configs[1]),
-                        SwerveModuleIOCTRE(*module_configs[2]),
-                        SwerveModuleIOCTRE(*module_configs[3]),
-                    ),
+        match ROBOT_MODE:
+            case RobotMode.REAL:
+                drive_io = DriveIOPigeon()
+                module_ios = (
+                    SwerveModuleIOCTRE(SWERVE_MODULES[0].name, SWERVE_MODULES[0]),
+                    SwerveModuleIOCTRE(SWERVE_MODULES[1].name, SWERVE_MODULES[1]),
+                    SwerveModuleIOCTRE(SWERVE_MODULES[2].name, SWERVE_MODULES[2]),
+                    SwerveModuleIOCTRE(SWERVE_MODULES[3].name, SWERVE_MODULES[3]),
                 )
-                self.vision = VisionSubsystem(
-                    RobotState.add_vision_measurement,
-                    [
-                        VisionSubsystemIOLimelight(
-                            name, transform, RobotState.get_rotation
-                        )
-                        for name, transform in _CAMERA_CONFIGS
-                    ],
+                vision_ios = [
+                    VisionSubsystemIOLimelight(
+                        cam.name, cam.transform, RobotState.get_rotation
+                    )
+                    for cam in CAMERAS
+                ]
+            case RobotMode.SIMULATION:
+                drive_io = DriveIO()
+                module_ios = (
+                    SwerveModuleIOSim(SWERVE_MODULES[0].name, SWERVE_MODULES[0]),
+                    SwerveModuleIOSim(SWERVE_MODULES[1].name, SWERVE_MODULES[1]),
+                    SwerveModuleIOSim(SWERVE_MODULES[2].name, SWERVE_MODULES[2]),
+                    SwerveModuleIOSim(SWERVE_MODULES[3].name, SWERVE_MODULES[3]),
                 )
-            case RobotModes.SIMULATION:
-                self.drive = DriveSubsystem(
-                    DriveIO(),
-                    (
-                        SwerveModuleIOSim(*module_configs[0]),
-                        SwerveModuleIOSim(*module_configs[1]),
-                        SwerveModuleIOSim(*module_configs[2]),
-                        SwerveModuleIOSim(*module_configs[3]),
-                    ),
-                )
-                self.vision = VisionSubsystem(
-                    RobotState.add_vision_measurement,
-                    [
-                        VisionSubsystemIOSim(name, transform, RobotState.get_sim_pose)
-                        for name, transform in _CAMERA_CONFIGS
-                    ],
-                )
+                vision_ios = [
+                    VisionSubsystemIOSim(
+                        cam.name, cam.transform, RobotState.get_sim_pose
+                    )
+                    for cam in CAMERAS
+                ]
             case _:
-                self.drive = DriveSubsystem(
-                    DriveIO(),
-                    (
-                        SwerveModuleIO("Front Left"),
-                        SwerveModuleIO("Front Right"),
-                        SwerveModuleIO("Back Left"),
-                        SwerveModuleIO("Back Right"),
-                    ),
+                drive_io = DriveIO()
+                module_ios = (
+                    SwerveModuleIO(SWERVE_MODULES[0].name),
+                    SwerveModuleIO(SWERVE_MODULES[1].name),
+                    SwerveModuleIO(SWERVE_MODULES[2].name),
+                    SwerveModuleIO(SWERVE_MODULES[3].name),
                 )
-                self.vision = VisionSubsystem(
-                    RobotState.add_vision_measurement,
-                    [VisionSubsystemIO() for _ in _CAMERA_CONFIGS],
-                )
+                vision_ios = [VisionSubsystemIO() for _ in CAMERAS]
 
-        # Alerts
-        self.driverDisconnected = get_or_create_alert(
+        self.drive = DriveSubsystem(drive_io, module_ios)
+        self.vision = VisionSubsystem(RobotState.add_vision_measurement, vision_ios)
+
+        self.driver_disconnected = get_or_create_alert(
             "Alerts",
             "driver-disconnected",
             "Driver controller disconnected (port 0)",
             Alert.Level.MEDIUM,
         )
-        self.deadInTheWaterAlert = get_or_create_alert(
+        self.dead_in_the_water_alert = get_or_create_alert(
             "Alerts",
             "no-auto-selected",
             "No auto selected!!!",
             Alert.Level.MEDIUM,
         )
-        self.usbAlert = get_or_create_alert(
+        self.usb_alert = get_or_create_alert(
             "Alerts",
             "no-usb-drive",
             "No USB Drive in robot!",
             Alert.Level.HIGH,
         )
         if wpilib.RobotBase.is_real() and not os.path.exists("/U/logs"):
-            self.usbAlert.set(True)
-        self.preflightAlert = get_or_create_alert(
+            self.usb_alert.set(True)
+        self.preflight_alert = get_or_create_alert(
             "Alerts",
             "preflight-incomplete",
             "preflight checking not complete",
             Alert.Level.HIGH,
         )
 
-        # Preflight checklist
         self.preflight = PreflightChecklist()
 
-        # Autonomous routines
-        self.nothingAuto = commands2.WaitCommand(kAutoDuration)
+        self.nothing_auto = commands2.WaitCommand(AUTO_DURATION)
         self.chooser: LoggedNetworkChooser[commands2.Command | str] = (
             LoggedNetworkChooser("Autonomous")
         )
-        self.autoNames: dict[str, str] = {}
-        self._constructedAutos: dict[str, commands2.Command] = {}
+        self.auto_names: dict[str, str] = {}
+        self._constructed_autos: dict[str, commands2.Command] = {}
 
         if PathPlannerAuto is not None:
             paths_path = os.path.join(
@@ -253,10 +135,9 @@ class RobotContainer:
             if os.path.isdir(paths_path):
                 for file in os.listdir(paths_path):
                     name, ext = os.path.splitext(file)
-                    if ext.lower() != ".auto":
-                        continue
-                    self.autoNames[name] = name
-                    self.chooser.add(name, name)
+                    if ext.lower() == ".auto":
+                        self.auto_names[name] = name
+                        self.chooser.add(name, name)
         else:
             self.chooser.add(
                 "Fallback Drive Forward",
@@ -281,33 +162,35 @@ class RobotContainer:
                 .with_name("Fallback Drive Forward"),
             )
 
-        self.chooser.add_default("Do Nothing Auto", self.nothingAuto)
-
-        def change_start(new_auto: commands2.Command | str) -> None:
-            if (
-                PathPlannerAuto is not None
-                and isinstance(new_auto, str)
-                and new_auto in self.autoNames
-            ):
-                if new_auto not in self._constructedAutos:
-                    try:
-                        self._constructedAutos[new_auto] = PathPlannerAuto(new_auto)
-                    except Exception as exc:  # pylint: disable=broad-exception-caught
-                        print(f"[RobotContainer] Skipping auto '{new_auto}': {exc}")
-                        return
-                auto = self._constructedAutos[new_auto]
-                starting_pose = getattr(auto, "_startingPose", None)
-                if starting_pose is not None:
-                    RobotState.set_autonomous_starting_location(
-                        FlipUtil.field_pose(starting_pose)
-                    )
-
-        self.chooser.on_change(change_start)
+        self.chooser.add_default("Do Nothing Auto", self.nothing_auto)
+        self.chooser.on_change(self._on_auto_change)
 
         self.oi = OperatorInterface()
         self.configure_button_bindings()
-
         wpilib.DriverStationBackend.silence_joystick_connection_alert(True)
+
+    def _on_auto_change(self, new_auto: commands2.Command | str) -> None:
+        if (
+            PathPlannerAuto is not None
+            and isinstance(new_auto, str)
+            and new_auto in self.auto_names
+        ):
+            auto = self._get_or_build_pathplanner_auto(new_auto)
+            starting_pose = getattr(auto, "_startingPose", None)
+            if starting_pose is not None:
+                RobotState.set_autonomous_starting_location(
+                    fliputil.field_pose(starting_pose)
+                )
+
+    def _get_or_build_pathplanner_auto(self, name: str) -> commands2.Command | None:
+        if name not in self._constructed_autos:
+            try:
+                assert PathPlannerAuto is not None
+                self._constructed_autos[name] = PathPlannerAuto(name)
+            except Exception as exc:  # pylint: disable=broad-exception-caught
+                print(f"[RobotContainer] Skipping auto '{name}': {exc}")
+                return None
+        return self._constructed_autos[name]
 
     def disabled_periodic(self) -> None:
         self.preflight.update()
@@ -328,60 +211,51 @@ class RobotContainer:
         self.drive.set_default_command(
             AbsoluteRelativeDrive(
                 self.drive,
-                self.oi.driverY,
-                self.oi.driverX,
-                self.oi.driverRotationX,
-                self.oi.driverRotationY,
+                self.oi.driver_y,
+                self.oi.driver_x,
+                self.oi.driver_rotation_x,
+                self.oi.driver_rotation_y,
             )
         )
-
         self.configure_xbox_controller_binds()
 
     def configure_xbox_controller_binds(self) -> None:
-        assert isinstance(self.oi.driverController, CommandXboxController)
-        self.oi.driverController.right_bumper().while_true(
-            AngleAlignDrive(
-                self.drive,
-                self.oi.driverY,
-                self.oi.driverX,
-            ).repeatedly()
+        driver = self.oi.driver_controller
+        driver.right_bumper().while_true(
+            AngleAlignDrive(self.drive, self.oi.driver_y, self.oi.driver_x).repeatedly()
         )
-        self.oi.driverController.dpad_down().on_true(
+        driver.dpad_down().on_true(
             ResetGyro(self.drive).and_then(
                 self.oi.rumble_controllers_command().with_timeout(0.5)
             )
         )
-        self.oi.driverController.dpad_up().on_true(
+        driver.dpad_up().on_true(
             ResetDrive(self.drive, Pose2d(0, 0, 0)).and_then(
                 self.oi.rumble_controllers_command().with_timeout(0.5)
             )
         )
-        self.oi.driverController.x().while_true(DefenseState(self.drive))
+        driver.x().while_true(DefenseState(self.drive))
 
     def update_alerts(self) -> None:
-        self.driverDisconnected.set(
-            not self.oi.driverController.get_hid().is_connected()
+        self.driver_disconnected.set(
+            not self.oi.driver_controller.get_hid().is_connected()
         )
         selected = self.chooser.get_selected()
-        self.deadInTheWaterAlert.set(selected is None or selected == self.nothingAuto)
-        self.preflightAlert.set(not self.preflight.is_complete())
+        self.dead_in_the_water_alert.set(
+            selected is None or selected == self.nothing_auto
+        )
+        self.preflight_alert.set(not self.preflight.is_complete)
 
     def get_autonomous_command(self) -> commands2.Command:
         selected = self.chooser.get_selected()
         if selected is None:
-            return self.nothingAuto
+            return self.nothing_auto
         if isinstance(selected, commands2.Command):
             return selected
         if (
             PathPlannerAuto is not None
             and isinstance(selected, str)
-            and selected in self.autoNames
+            and selected in self.auto_names
         ):
-            if selected not in self._constructedAutos:
-                try:
-                    self._constructedAutos[selected] = PathPlannerAuto(selected)
-                except Exception as exc:  # pylint: disable=broad-exception-caught
-                    print(f"[RobotContainer] Failed to build auto '{selected}': {exc}")
-                    return self.nothingAuto
-            return self._constructedAutos[selected]
-        return self.nothingAuto
+            return self._get_or_build_pathplanner_auto(selected) or self.nothing_auto
+        return self.nothing_auto

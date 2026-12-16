@@ -1,9 +1,9 @@
 # Imported from https://github.com/Gold872/elastic_dashboard/blob/main/elasticlib/elasticlib.py
-# pylint: disable=global-statement,broad-exception-caught
-import json
+from dataclasses import dataclass
 from enum import Enum
+import json
 
-from ntcore import NetworkTableInstance, PubSubOptions
+from ntcore import NetworkTableInstance, PubSubOptions, StringPublisher
 
 
 class NotificationLevel(Enum):
@@ -12,69 +12,35 @@ class NotificationLevel(Enum):
     ERROR = "ERROR"
 
 
+@dataclass(slots=True)
 class Notification:
-    """Represents a notification with various display properties."""
+    """Represents a notification with display properties for Elastic dashboard."""
 
-    def __init__(
-        self,
-        level=NotificationLevel.INFO,
-        title: str = "",
-        description: str = "",
-        display_time: int = 3000,
-        width: float = 350,
-        height: float = -1,
-    ):
-        """
-        Initializes an ElasticNotification object.
-
-        Args:
-            level (str): The severity level of the notification. Default is 'INFO'.
-            title (str): The title of the notification. Default is an empty string.
-            description (str): The description of the notification. Default is an empty string.
-            display_time (int): Time in milliseconds for which the notification should be displayed. Default is 3000 ms.
-            width (float): Width of the notification display area. Default is 350.
-            height (float): Height of the notification display area. Default is -1 (automatic height).
-        """
-        self.level = level
-        self.title = title
-        self.description = description
-        self.display_time = display_time
-        self.width = width
-        self.height = height
+    level: NotificationLevel = NotificationLevel.INFO
+    title: str = ""
+    description: str = ""
+    display_time: int = 3000
+    width: float = 350
+    height: float = -1
 
 
-__selected_tab_topic = None
-__selected_tab_publisher = None
-
-__notification_topic = None
-__notification_publisher = None
+_publishers: dict[str, StringPublisher] = {}
 
 
-def send_notification(notification: Notification):
-    """
-    Sends a notification notification to the Elastic dashboard.
-    The notification is serialized as a JSON string before being published.
-
-    Args:
-        notification (Notification): The notification object containing the notification details.
-
-    Raises:
-        Exception: If there is an error during serialization or publishing the notification.
-    """
-    global __notification_topic
-    global __notification_publisher
-
-    if not __notification_topic:
-        __notification_topic = NetworkTableInstance.get_default().get_string_topic(
-            "/Elastic/RobotNotifications"
+def _get_publisher(topic_name: str, send_all: bool = False) -> StringPublisher:
+    if topic_name not in _publishers:
+        topic = NetworkTableInstance.get_default().get_string_topic(topic_name)
+        _publishers[topic_name] = topic.publish(
+            PubSubOptions(send_all=send_all, keep_duplicates=True)
         )
-    if not __notification_publisher:
-        __notification_publisher = __notification_topic.publish(
-            PubSubOptions(send_all=True, keep_duplicates=True)
-        )
+    return _publishers[topic_name]
 
+
+def send_notification(notification: Notification) -> None:
+    """Send a notification JSON payload to the Elastic dashboard."""
+    publisher = _get_publisher("/Elastic/RobotNotifications", send_all=True)
     try:
-        __notification_publisher.set(
+        publisher.set(
             json.dumps(
                 {
                     "level": notification.level.value,
@@ -86,40 +52,15 @@ def send_notification(notification: Notification):
                 }
             )
         )
-    except Exception as e:
-        print(f"Error serializing notification: {e}")
+    except (TypeError, ValueError) as exc:
+        print(f"Error serializing notification: {exc}")
 
 
-def select_tab(tab_name: str):
-    """
-    Selects the tab of the dashboard with the given name.
-    If no tab matches the name, this will have no effect on the widgets or tabs in view.
-    If the given name is a number, Elastic will select the tab whose index equals the number provided.
-
-    Args:
-        tab_name (str) the name of the tab to select
-    """
-    global __selected_tab_topic
-    global __selected_tab_publisher
-
-    if not __selected_tab_topic:
-        __selected_tab_topic = NetworkTableInstance.get_default().get_string_topic(
-            "/Elastic/SelectedTab"
-        )
-    if not __selected_tab_publisher:
-        __selected_tab_publisher = __selected_tab_topic.publish(
-            PubSubOptions(keep_duplicates=True)
-        )
-
-    __selected_tab_publisher.set(tab_name)
+def select_tab(tab_name: str) -> None:
+    """Select the Elastic dashboard tab by name."""
+    _get_publisher("/Elastic/SelectedTab").set(tab_name)
 
 
-def select_tab_index(tab_index: int):
-    """
-    Selects the tab of the dashboard at the given index.
-    If this index is greater than or equal to the number of tabs, this will have no effect.
-
-    Args:
-        tab_index (int) the index of the tab to select
-    """
+def select_tab_index(tab_index: int) -> None:
+    """Select the Elastic dashboard tab by zero-based index."""
     select_tab(str(tab_index))

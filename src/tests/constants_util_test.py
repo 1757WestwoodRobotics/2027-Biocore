@@ -1,33 +1,28 @@
 import pytest
 from wpimath import Pose2d, Pose3d, Translation3d
+from wpimath.units import inches_to_meters
 
-from constants import kRioCANBus
+from constants import RIO_CAN_BUS
 from constants.drive import (
-    kBackLeftWheelPosition,
-    kBackRightWheelPosition,
-    kFrontLeftWheelPosition,
-    kFrontRightWheelPosition,
+    BACK_LEFT_WHEEL_POSITION,
+    BACK_RIGHT_WHEEL_POSITION,
+    FRONT_LEFT_WHEEL_POSITION,
+    FRONT_RIGHT_WHEEL_POSITION,
 )
-from constants.field import kFieldLength
-from constants.math import kMetersPerInch
-from constants.vision import (
-    kApriltagFieldLayout,
-    kRobotToBLCameraTransform,
-    kRobotToBRCameraTransform,
-    kRobotToFLCameraTransform,
-    kRobotToFRCameraTransform,
-)
-from util.fliputil import FlipUtil
+from constants.field import FIELD_LENGTH
+from constants.vision import APRILTAG_FIELD_LAYOUT, CAMERAS
+from util.fliputil import field_pose
 from util.logtunablenumber import LoggedTunableNumber
 
 
 def test_corner_camera_transforms() -> None:
-    expected_z = 6 * kMetersPerInch
+    expected_z = inches_to_meters(6.0)
+    by_name = {camera.name: camera.transform for camera in CAMERAS}
     corners = [
-        (kRobotToFLCameraTransform, kFrontLeftWheelPosition, 1, 1),
-        (kRobotToFRCameraTransform, kFrontRightWheelPosition, 1, -1),
-        (kRobotToBLCameraTransform, kBackLeftWheelPosition, -1, 1),
-        (kRobotToBRCameraTransform, kBackRightWheelPosition, -1, -1),
+        (by_name["limelight-fl"], FRONT_LEFT_WHEEL_POSITION, 1, 1),
+        (by_name["limelight-fr"], FRONT_RIGHT_WHEEL_POSITION, 1, -1),
+        (by_name["limelight-bl"], BACK_LEFT_WHEEL_POSITION, -1, 1),
+        (by_name["limelight-br"], BACK_RIGHT_WHEEL_POSITION, -1, -1),
     ]
     forward = Translation3d(1.0, 0.0, 0.0)
     for transform, wheel_pos, sign_x, sign_y in corners:
@@ -41,11 +36,11 @@ def test_corner_camera_transforms() -> None:
 
 
 def test_apriltag_layout_and_fliputil() -> None:
-    assert kRioCANBus is not None
-    tag_pose = kApriltagFieldLayout.get_tag_pose(1)
+    assert RIO_CAN_BUS is not None
+    tag_pose = APRILTAG_FIELD_LAYOUT.get_tag_pose(1)
     assert isinstance(tag_pose, Pose3d)
-    assert kApriltagFieldLayout.get_field_length() == pytest.approx(kFieldLength)
-    flipped = FlipUtil.field_pose(Pose2d(1.0, 2.0, 0.0))
+    assert APRILTAG_FIELD_LAYOUT.get_field_length() == pytest.approx(FIELD_LENGTH)
+    flipped = field_pose(Pose2d(1.0, 2.0, 0.0))
     assert isinstance(flipped, Pose2d)
 
 

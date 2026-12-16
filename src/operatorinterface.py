@@ -1,39 +1,34 @@
 from commands2 import Command, cmd
 from commands2.button import CommandXboxController
 from wpilib import GenericHID
+
+from constants.oi import XBOX_JOYSTICK_DEADBAND
 from util.helpfultriggerwrappers import deadband, invert, sign_square
 from util.joystick.commandfarmcontroller import CommandFarmController
 
-from constants.oi import kXboxJoystickDeadband
-
 
 class OperatorInterface:
-    """
-    The controls that the operator(s)/driver(s) interact with
-    """
-
-    driverController: CommandXboxController
-    operatorController: CommandFarmController
+    """Driver and operator controller mappings and rumble helpers."""
 
     def __init__(self) -> None:
-        self.driverController = CommandXboxController(0)
-        self.operatorController = CommandFarmController(1)
+        self.driver_controller = CommandXboxController(0)
+        self.operator_controller = CommandFarmController(1)
 
-        self.driverX = sign_square(
-            invert(deadband(self.driverController.get_left_x, kXboxJoystickDeadband))
+        self.driver_x = sign_square(
+            invert(deadband(self.driver_controller.get_left_x, XBOX_JOYSTICK_DEADBAND))
         )
-        self.driverY = sign_square(
-            invert(deadband(self.driverController.get_left_y, kXboxJoystickDeadband))
+        self.driver_y = sign_square(
+            invert(deadband(self.driver_controller.get_left_y, XBOX_JOYSTICK_DEADBAND))
         )
-        self.driverRotationX = invert(
-            deadband(self.driverController.get_right_x, kXboxJoystickDeadband)
+        self.driver_rotation_x = invert(
+            deadband(self.driver_controller.get_right_x, XBOX_JOYSTICK_DEADBAND)
         )
-        self.driverRotationY = invert(
-            deadband(self.driverController.get_right_y, kXboxJoystickDeadband)
+        self.driver_rotation_y = invert(
+            deadband(self.driver_controller.get_right_y, XBOX_JOYSTICK_DEADBAND)
         )
 
     def rumble_controllers(self, amount: float = 1.0) -> None:
-        for controller in (self.driverController, self.operatorController):
+        for controller in (self.driver_controller, self.operator_controller):
             hid = controller.get_hid()
             hid.set_rumble(GenericHID.RumbleType.LEFT_RUMBLE, amount)
             hid.set_rumble(GenericHID.RumbleType.RIGHT_RUMBLE, amount)

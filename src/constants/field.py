@@ -1,11 +1,5 @@
-from .math import kMetersPerInch, kMetersPerFoot
+from wpimath.units import feet_to_meters, inches_to_meters
 
-# Field physical parameters
-kFieldLength = 54 * kMetersPerFoot + 3.2 * kMetersPerInch
-"""meters"""
-
-kFieldWidth = 26 * kMetersPerFoot + 5.7 * kMetersPerInch
-"""meters"""
-
-kAutoDuration = 20
-"""seconds"""
+FIELD_LENGTH = feet_to_meters(54) + inches_to_meters(3.2)
+FIELD_WIDTH = feet_to_meters(26) + inches_to_meters(5.7)
+AUTO_DURATION = 20

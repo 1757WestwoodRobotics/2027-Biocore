@@ -4,11 +4,12 @@ from subsystems.drive.drivesubsystem import DriveSubsystem
 
 
 class DefenseState(Command):
+    """Cross-lock all swerve modules in an X-brake defensive stance."""
+
     def __init__(self, drive: DriveSubsystem) -> None:
-        Command.__init__(self)
+        super().__init__()
         self.set_name(type(self).__name__)
         self.drive = drive
-
         self.add_requirements(self.drive)
 
     def initialize(self) -> None:

@@ -1,8 +1,3 @@
-# Operator Interface
-kXboxJoystickDeadband = 0.1
-"""dimensionless"""
-
-kKeyboardJoystickDeadband = 0.0
-"""dimensionless"""
-
-kXboxTriggerActivationThreshold = 0.5
+XBOX_JOYSTICK_DEADBAND = 0.1
+KEYBOARD_JOYSTICK_DEADBAND = 0.0
+XBOX_TRIGGER_ACTIVATION_THRESHOLD = 0.5

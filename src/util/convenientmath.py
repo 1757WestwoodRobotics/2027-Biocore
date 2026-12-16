@@ -1,7 +1,6 @@
-import functools
 import math
-import operator
-import typing
+from typing import Any
+
 from wpimath import (
     Pose2d,
     Pose3d,
@@ -11,13 +10,11 @@ from wpimath import (
     Translation2d,
 )
 
-number = typing.Union[float, int]
+number = float | int
 
 
 def deadband(input_value: number, band: number) -> number:
-    if abs(input_value) <= band:
-        return 0
-    return input_value
+    return 0 if abs(input_value) <= band else input_value
 
 
 def clamp(input_value: float, minimum: float, maximum: float) -> float:
@@ -33,12 +30,10 @@ def clamp_rotation(
 
 
 def normalize_rotation(input_rotation: Rotation2d) -> Rotation2d:
-    """
-    Normalize the given rotation to the range [-pi, pi)
-    """
+    """Normalize the given rotation to [-pi, pi)."""
     input_angle = input_rotation.radians()
     return Rotation2d(
-        input_angle - 2 * math.pi * math.floor((input_angle + math.pi) / (2 * math.pi))
+        input_angle - math.tau * math.floor((input_angle + math.pi) / math.tau)
     )
 
 
@@ -78,9 +73,8 @@ def map_range(
     ) + output_min
 
 
-def average(averageable_list: typing.List[typing.Any], initial: typing.Any):
-    length = len(averageable_list)
-    return functools.reduce(operator.add, averageable_list, initial) / length
+def average(values: list[Any], initial: Any) -> Any:
+    return sum(values, initial) / len(values)
 
 
 def add_pose2d(a: Pose2d, b: Pose2d) -> Pose2d:
@@ -96,17 +90,11 @@ def pose3d_from_2d(pose: Pose2d) -> Pose3d:
 
 
 def pose3d_from_transform3d(transform: Transform3d) -> Pose3d:
-    return Pose3d(
-        transform.translation(),
-        transform.rotation(),
-    )
+    return Pose3d(transform.translation(), transform.rotation())
 
 
 def transform3d_from_pose3d(pose: Pose3d) -> Transform3d:
-    return Transform3d(
-        pose.translation(),
-        pose.rotation(),
-    )
+    return Transform3d(pose.translation(), pose.rotation())
 
 
 def translation_dot_product(a: Translation2d, b: Translation2d) -> float:
@@ -114,23 +102,19 @@ def translation_dot_product(a: Translation2d, b: Translation2d) -> float:
 
 
 def point_in_rectangle(
-    rect: typing.Tuple[Translation2d, Translation2d, Translation2d, Translation2d],
+    rect: tuple[Translation2d, Translation2d, Translation2d, Translation2d],
     point: Translation2d,
 ) -> bool:
-    # https://stackoverflow.com/a/37865332 cuz aint no way I can magic my way this one
     a, b, c, _ = rect
     ab = a - b
     am = a - point
     bc = b - c
     bm = b - point
-    dot = translation_dot_product
 
-    dot_ab_am = dot(ab, am)
-    dot_ab_ab = dot(ab, ab)
-    dot_bc_bm = dot(bc, bm)
-    dot_bc_bc = dot(bc, bc)
-    return 0 <= dot_ab_am <= dot_ab_ab and 0 <= dot_bc_bm <= dot_bc_bc
+    return 0 <= translation_dot_product(ab, am) <= translation_dot_product(
+        ab, ab
+    ) and 0 <= translation_dot_product(bc, bm) <= translation_dot_product(bc, bc)
 
 
-def point_in_circle(p1: Translation2d, c: Translation2d, r: float) -> bool:
-    return (p1 - c).norm() <= r
+def point_in_circle(p1: Translation2d, center: Translation2d, radius: float) -> bool:
+    return (p1 - center).norm() <= radius

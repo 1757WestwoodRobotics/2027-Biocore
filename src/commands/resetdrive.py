@@ -6,8 +6,10 @@ from subsystems.drive.drivesubsystem import DriveSubsystem
 
 
 class ResetDrive(Command):
+    """Re-seed swerve module encoders and reset robot pose."""
+
     def __init__(self, drive: DriveSubsystem, position: Pose2d = Pose2d()) -> None:
-        Command.__init__(self)
+        super().__init__()
         self.set_name(type(self).__name__)
         self.drive = drive
         self.position = position

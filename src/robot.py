@@ -2,7 +2,6 @@
 
 import os
 import time
-import typing
 
 import commands2
 from commands2.commandscheduler import CommandScheduler
@@ -10,7 +9,6 @@ from phoenix6.signal_logger import SignalLogger
 import phoenix6.unmanaged
 from pykit.loggedrobot import LoggedRobot
 from pykit.logger import Logger
-from pykit.networktables.loggednetworkstring import LoggedNetworkString
 from pykit.networktables.nt4publisher import NT4Publisher
 from pykit.wpilog.wpilogreader import WPILOGReader
 from pykit.wpilog.wpilogwriter import WPILOGWriter
@@ -21,57 +19,28 @@ try:
 except ImportError:
     PathPlannerLogging = None
 
-import constants
+from constants import ROBOT_MODE, RobotMode
 from robotcontainer import RobotContainer
 from simulation import SimulationManager
-from util import elasticlib
-from util.phoenixutil import PhoenixUtil
+from util import elasticlib, phoenixutil
 
 
 class Orion(LoggedRobot):
-    """
-    Default robot class, launched via `wpilib.RobotBase.main(Orion)`.
-    """
-
-    autonomousCommand: typing.Optional[commands2.Command] = None
-    enablePurpose: LoggedNetworkString = LoggedNetworkString("Enable Purpose", "")
+    """Default robot class, launched via `wpilib.RobotBase.main(Orion)`."""
 
     def __init__(self) -> None:
         super().__init__()
-        phoenix6.unmanaged.set_phoenix_diagnostics_start_time(
-            -1
-        )  # disable diagnostic server, before anything happens
+        self.autonomous_command: commands2.Command | None = None
+        phoenix6.unmanaged.set_phoenix_diagnostics_start_time(-1)
         Logger.record_metadata("Robot", type(self).__name__)
-        match constants.kRobotMode:
-            case constants.RobotModes.REAL:
-                deploy_config = wpilib.deployinfo.get_deploy_data()
-                if deploy_config is not None:
-                    Logger.record_metadata(
-                        "Deploy Host", deploy_config.get("deploy-host", "")
-                    )
-                    Logger.record_metadata(
-                        "Deploy User", deploy_config.get("deploy-user", "")
-                    )
-                    Logger.record_metadata(
-                        "Deploy Date", deploy_config.get("deploy-date", "")
-                    )
-                    Logger.record_metadata(
-                        "Code Path", deploy_config.get("code-path", "")
-                    )
-                    Logger.record_metadata(
-                        "Git Hash", deploy_config.get("git-hash", "")
-                    )
-                    Logger.record_metadata(
-                        "Git Branch", deploy_config.get("git-branch", "")
-                    )
-                    Logger.record_metadata(
-                        "Git Description", deploy_config.get("git-desc", "")
-                    )
+
+        match ROBOT_MODE:
+            case RobotMode.REAL:
+                self._record_deploy_metadata()
                 Logger.add_data_receiver(NT4Publisher(True))
                 usb_mount = "/U"
-                usb_logs = os.path.join(usb_mount, "logs")
                 if os.path.ismount(usb_mount) or os.path.exists(usb_mount):
-                    os.makedirs(usb_logs, exist_ok=True)
+                    os.makedirs(os.path.join(usb_mount, "logs"), exist_ok=True)
                     Logger.add_data_receiver(WPILOGWriter())
                 else:
                     fallback_dir = "/home/lvuser/pyLogs"
@@ -79,13 +48,11 @@ class Orion(LoggedRobot):
                     Logger.add_data_receiver(
                         WPILOGWriter(filename=None, path=fallback_dir)
                     )
-            case constants.RobotModes.SIMULATION:
+            case RobotMode.SIMULATION:
                 Logger.add_data_receiver(WPILOGWriter())
                 Logger.add_data_receiver(NT4Publisher(True))
-            case constants.RobotModes.REPLAY:
-                self.set_use_timing(
-                    False
-                )  # Disable timing in replay mode, run as fast as possible
+            case RobotMode.REPLAY:
+                self.set_use_timing(False)
                 log_path = os.path.abspath(os.environ["LOG_PATH"])
                 print(f"Starting log from {log_path}")
                 Logger.set_replay_source(WPILOGReader(log_path))
@@ -94,16 +61,34 @@ class Orion(LoggedRobot):
 
         boot_start = time.monotonic()
         self.container = RobotContainer()
-        boot_elapsed = time.monotonic() - boot_start
-        print(f"[Boot] RobotContainer initialized in {boot_elapsed:.1f}s")
+        print(
+            f"[Boot] RobotContainer initialized in {time.monotonic() - boot_start:.1f}s"
+        )
 
         self._init_scheduler()
-        self.sim_manager: typing.Optional[SimulationManager] = None
+        self.sim_manager: SimulationManager | None = None
+
+    @staticmethod
+    def _record_deploy_metadata() -> None:
+        deploy_config = wpilib.deployinfo.get_deploy_data()
+        if deploy_config is None:
+            return
+        fields = (
+            ("Deploy Host", "deploy-host"),
+            ("Deploy User", "deploy-user"),
+            ("Deploy Date", "deploy-date"),
+            ("Code Path", "code-path"),
+            ("Git Hash", "git-hash"),
+            ("Git Branch", "git-branch"),
+            ("Git Description", "git-desc"),
+        )
+        for label, key in fields:
+            Logger.record_metadata(label, deploy_config.get(key, ""))
 
     def _init_scheduler(self) -> None:
         SignalLogger.enable_auto_logging(False)
         scheduler = CommandScheduler.get_instance()
-        scheduler.set_period(1)  # 1s period for command scheduler watchdog
+        scheduler.set_period(1)
 
         command_count: dict[str, int] = {}
 
@@ -132,12 +117,13 @@ class Orion(LoggedRobot):
 
     def robot_periodic(self) -> None:
         periodic_start = wpilib.RobotController.get_time()
-        PhoenixUtil.update_signals()
+        phoenixutil.update_signals()
         phoenix_update = wpilib.RobotController.get_time()
         self.container.robot_periodic()
         robot_periodic = wpilib.RobotController.get_time()
         CommandScheduler.get_instance().run()
         scheduler_update = wpilib.RobotController.get_time()
+
         Logger.record_output(
             "Timing/RobotPeriodic/PhoenixUpdateMS",
             (phoenix_update - periodic_start) / 1_000_000.0,
@@ -164,9 +150,9 @@ class Orion(LoggedRobot):
 
     def autonomous_start(self) -> None:
         """Schedules the autonomous command selected by RobotContainer."""
-        self.autonomousCommand = self.container.get_autonomous_command()
-        if self.autonomousCommand is not None:
-            CommandScheduler.get_instance().schedule(self.autonomousCommand)
+        self.autonomous_command = self.container.get_autonomous_command()
+        if self.autonomous_command is not None:
+            CommandScheduler.get_instance().schedule(self.autonomous_command)
         elasticlib.select_tab("Autonomous")
 
     def autonomous_periodic(self) -> None:
@@ -174,8 +160,8 @@ class Orion(LoggedRobot):
 
     def teleop_start(self) -> None:
         """Cancels autonomous command when teleop starts."""
-        if self.autonomousCommand is not None:
-            self.autonomousCommand.cancel()
+        if self.autonomous_command is not None:
+            self.autonomous_command.cancel()
         elasticlib.select_tab("Teleoperated")
 
     def teleop_periodic(self) -> None:

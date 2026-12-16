@@ -1,6 +1,8 @@
+from collections.abc import Callable
 from enum import Enum
 from math import copysign
-from typing import Any, Callable, Tuple
+from typing import Any
+
 from commands2.button import Trigger
 from pykit.networktables.loggednetworkboolean import LoggedNetworkBoolean
 from wpilib import POVDirection
@@ -8,89 +10,68 @@ from wpilib import POVDirection
 from util.controltype import AnalogInput
 from util.convenientmath import map_range as _map_range, number
 
-Axis = Callable[[], float]
-
 
 class AxisButton(Trigger):
-    """a trigger that can be fired by an axis hitting a certain limit"""
+    """Trigger fired when an analog axis exceeds `threshold`."""
 
-    def __init__(self, axis: Axis, threshold: float = 0.5) -> None:
-        self.axis = axis
-        self.threshold = threshold
-        super().__init__(lambda: self.axis() > self.threshold)
+    def __init__(self, axis: AnalogInput, threshold: float = 0.5) -> None:
+        super().__init__(lambda: axis() > threshold)
 
 
 class NetworkTableButton(Trigger):
+    """Trigger backed by a `LoggedNetworkBoolean` NetworkTables key."""
+
     def __init__(self, key: str) -> None:
-        self.logBool = LoggedNetworkBoolean(key, False)
-        self.logBool.value = False
-        super().__init__(lambda: self.logBool.value)
+        self.log_bool = LoggedNetworkBoolean(key, False)
+        self.log_bool.value = False
+        super().__init__(lambda: self.log_bool.value)
 
 
 class ModifiableJoystickButton(Trigger):
-    def _active(self) -> bool:
-        joystick, button = self.call()
-        return bool(joystick.get_raw_button(button))
+    """Trigger reading a dynamic `(joystick, button)` pair."""
 
-    def __init__(self, call: Callable[[], Tuple[Any, int]]) -> None:
-        self.call = call
-        super().__init__(self._active)
+    def __init__(self, call: Callable[[], tuple[Any, int]]) -> None:
+        def is_pressed() -> bool:
+            joystick, button = call()
+            return bool(joystick.get_raw_button(button))
+
+        super().__init__(is_pressed)
 
 
 class DPadButton(Trigger):
-    """a trigger that can be fired by a d pad button"""
+    """Trigger fired by a controller POV D-pad direction."""
 
     class DPad(Enum):
-        Up = POVDirection.UP.value
-        Down = POVDirection.DOWN.value
-        Left = POVDirection.LEFT.value
-        Right = POVDirection.RIGHT.value
+        UP = POVDirection.UP.value
+        DOWN = POVDirection.DOWN.value
+        LEFT = POVDirection.LEFT.value
+        RIGHT = POVDirection.RIGHT.value
 
-        def is_num(self, direction: POVDirection) -> bool:
+        def matches(self, direction: POVDirection) -> bool:
             return bool(direction.value & self.value)
 
     def __init__(self, controller: Any, pov_number: int, button: DPad) -> None:
-        super().__init__(lambda: button.is_num(controller.get_pov(pov_number)))
+        super().__init__(lambda: button.matches(controller.get_pov(pov_number)))
 
 
 def deadband(input_fn: AnalogInput, band: float) -> AnalogInput:
-    def with_deadband() -> float:
-        value = input_fn()
-        if abs(value) <= band:
-            return 0
-        return value
-
-    return with_deadband
+    return lambda: 0.0 if abs(val := input_fn()) <= band else val
 
 
 def invert(input_fn: AnalogInput) -> AnalogInput:
-    def inverted() -> float:
-        return -1 * input_fn()
-
-    return inverted
+    return lambda: -input_fn()
 
 
 def sign_square(input_fn: AnalogInput) -> AnalogInput:
-    def square() -> float:
-        val = input_fn()
-        return copysign(val * val, val)
-
-    return square
+    return lambda: copysign((val := input_fn()) * val, val)
 
 
 def cubic(input_fn: AnalogInput) -> AnalogInput:
-    def cube() -> float:
-        val = input_fn()
-        return val * val * val
-
-    return cube
+    return lambda: (val := input_fn()) ** 3
 
 
 def constant_mul(input_fn: AnalogInput, val: float) -> AnalogInput:
-    def multiply_by_const() -> float:
-        return val * input_fn()
-
-    return multiply_by_const
+    return lambda: val * input_fn()
 
 
 def map_range(

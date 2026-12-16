@@ -1,4 +1,6 @@
-from typing import Any, Callable, Union
+from collections.abc import Callable
+from typing import Any
+
 from commands2.button import Trigger
 from wpilib import DriverStation, GenericHID
 
@@ -6,7 +8,8 @@ AnalogInput = Callable[[], float]
 
 
 class ControlBase:
-    controller_id: int
+    """Base wrapper binding a DriverStation HID port."""
+
     joysticks: dict[int, Any] = {}
 
     def __init__(self, joy_id: int) -> None:
@@ -20,30 +23,29 @@ class ControlBase:
             joystick.set_rumble(GenericHID.RumbleType.LEFT_RUMBLE, amount)
             joystick.set_rumble(GenericHID.RumbleType.RIGHT_RUMBLE, amount)
 
-    def __call__(self) -> Union[AnalogInput, Trigger]:
+    def __call__(self) -> AnalogInput | Trigger:
         raise NotImplementedError("Should be implemented by a subtype")
 
 
 class ControlButton(ControlBase):
-    button_idx: int
+    """Trigger bound to a raw HID button index."""
 
     def __init__(self, joy_id: int, button_idx: int) -> None:
         super().__init__(joy_id)
         self.button_idx = button_idx
 
     def __call__(self) -> Trigger:
-        def condition() -> bool:
-            return bool(
+        return Trigger(
+            lambda: bool(
                 ControlBase.joysticks[self.controller_id].get_raw_button(
                     self.button_idx
                 )
             )
-
-        return Trigger(condition)
+        )
 
 
 class ControlAxis(ControlBase):
-    axis_idx: int
+    """Analog supplier bound to a raw HID axis index."""
 
     def __init__(self, joy_id: int, axis_idx: int) -> None:
         super().__init__(joy_id)
@@ -56,8 +58,7 @@ class ControlAxis(ControlBase):
 
 
 class ControlPOV(ControlBase):
-    pov_idx: int
-    pov_angle: int
+    """Trigger bound to a HID POV bitmask direction value."""
 
     def __init__(self, joy_id: int, pov_idx: int, pov_angle: int) -> None:
         super().__init__(joy_id)

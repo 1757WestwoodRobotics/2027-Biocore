@@ -5,8 +5,10 @@ from subsystems.drive.drivesubsystem import DriveSubsystem
 
 
 class ResetGyro(Command):
+    """Zero the robot heading while preserving position."""
+
     def __init__(self, drive: DriveSubsystem) -> None:
-        Command.__init__(self)
+        super().__init__()
         self.set_name(type(self).__name__)
         self.drive = drive
         self.add_requirements(self.drive)

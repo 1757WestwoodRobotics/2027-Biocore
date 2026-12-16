@@ -35,8 +35,8 @@ def test_robotstate_reset_gyro_and_sim_consumers() -> None:
         nonlocal sim_pose
         sim_pose = pose
 
-    RobotState.simResetPoseConsumers.clear()
-    RobotState.simPoseReceiverConsumers.clear()
+    RobotState.sim_reset_pose_consumers.clear()
+    RobotState.sim_pose_receiver_consumers.clear()
     RobotState.register_sim_pose_reset_consumer(set_sim)
     RobotState.register_sim_pose_receiver_consumer(lambda: sim_pose)
 

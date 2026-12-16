@@ -1,8 +1,8 @@
-from math import pi
-from typing import Callable
+from collections.abc import Callable
+from math import pi, radians
 
 from commands2 import Command
-from pykit.autolog import autolog_output
+from pykit.autolog import autolog_output, autologgable_output
 from pykit.logger import Logger
 from wpilib import RobotState as WPILibRobotState
 from wpimath import (
@@ -13,33 +13,34 @@ from wpimath import (
     TrapezoidProfileConstraints,
     TrapezoidProfileRadiansConstraints,
 )
+from wpimath.units import inches_to_meters
 
+from constants.drive import (
+    MAX_FORWARD_LINEAR_ACCELERATION_WAYPOINT,
+    MAX_FORWARD_LINEAR_VELOCITY,
+    MAX_ROTATION_ANGULAR_ACCELERATION,
+    MAX_ROTATION_ANGULAR_VELOCITY,
+)
+from constants.trajectory import (
+    TRAJECTORY_ANGLE_D_GAIN,
+    TRAJECTORY_ANGLE_I_GAIN,
+    TRAJECTORY_ANGLE_P_GAIN,
+    TRAJECTORY_POSITION_D_GAIN,
+    TRAJECTORY_POSITION_I_GAIN,
+    TRAJECTORY_POSITION_P_GAIN_VISION,
+    WAYPOINT_JOYSTICK_VARIATION,
+)
 from robotstate import RobotState
 from subsystems.drive.drivesubsystem import DriveSubsystem
-
 from util.controltype import AnalogInput
 from util.logtunablenumber import LoggedTunableNumber
 
-from constants.trajectory import (
-    kWaypointJoystickVariation,
-    kTrajectoryAnglePGain,
-    kTrajectoryAngleIGain,
-    kTrajectoryAngleDGain,
-    kTrajectoryPositionPGainVision,
-    kTrajectoryPositionIGain,
-    kTrajectoryPositionDGain,
-)
-from constants.drive import (
-    kMaxForwardLinearVelocity,
-    kMaxForwardLinearAccelerationWaypoint,
-    kMaxRotationAngularVelocity,
-    kMaxRotationAngularAcceleration,
-)
-from constants.math import kMetersPerInch, kRadiansPerDegree
 
-
+@autologgable_output
 class DriveWaypoint(Command):
+    """Profiled PID drive-to-pose command with tunable gains and joystick nudge."""
 
+    # pylint:disable-next=too-many-instance-attributes
     def __init__(
         self,
         drive: DriveSubsystem,
@@ -47,171 +48,147 @@ class DriveWaypoint(Command):
         y_offset: AnalogInput,
         target_supplier: Callable[[], Pose2d],
     ) -> None:
-        Command.__init__(self)
+        super().__init__()
         self.set_name(type(self).__name__)
-
         self.drive = drive
-
         self.running = False
-        self.targetSupplier = target_supplier
+        self.target_supplier = target_supplier
         self.add_requirements(self.drive)
 
-        self.xoff = x_offset
-        self.yoff = y_offset
+        self.x_offset = x_offset
+        self.y_offset = y_offset
 
-        self.driveKp = LoggedTunableNumber(
-            "DriveWaypoint/driveKp", kTrajectoryPositionPGainVision
+        self.drive_kp = LoggedTunableNumber(
+            "DriveWaypoint/driveKp", TRAJECTORY_POSITION_P_GAIN_VISION
         )
-        self.driveKi = LoggedTunableNumber(
-            "DriveWaypoint/driveKi", kTrajectoryPositionIGain
+        self.drive_ki = LoggedTunableNumber(
+            "DriveWaypoint/driveKi", TRAJECTORY_POSITION_I_GAIN
         )
-        self.driveKd = LoggedTunableNumber(
-            "DriveWaypoint/driveKd", kTrajectoryPositionDGain
+        self.drive_kd = LoggedTunableNumber(
+            "DriveWaypoint/driveKd", TRAJECTORY_POSITION_D_GAIN
         )
-        self.angleKp = LoggedTunableNumber(
-            "DriveWaypoint/angleKp", kTrajectoryAnglePGain
+        self.angle_kp = LoggedTunableNumber(
+            "DriveWaypoint/angleKp", TRAJECTORY_ANGLE_P_GAIN
         )
-        self.angleKi = LoggedTunableNumber(
-            "DriveWaypoint/angleKi", kTrajectoryAngleIGain
+        self.angle_ki = LoggedTunableNumber(
+            "DriveWaypoint/angleKi", TRAJECTORY_ANGLE_I_GAIN
         )
-        self.angleKd = LoggedTunableNumber(
-            "DriveWaypoint/angleKd", kTrajectoryAngleDGain
-        )
-
-        self.driveMaxVel = LoggedTunableNumber(
-            "DriveWaypoint/driveMaxVel", kMaxForwardLinearVelocity
-        )
-        self.driveMaxAccel = LoggedTunableNumber(
-            "DriveWaypoint/driveMaxAccel", kMaxForwardLinearAccelerationWaypoint
-        )
-        self.angleMaxVel = LoggedTunableNumber(
-            "DriveWaypoint/angleMaxVel", kMaxRotationAngularVelocity
-        )
-        self.angleMaxAccel = LoggedTunableNumber(
-            "DriveWaypoint/angleMaxAccel", kMaxRotationAngularAcceleration
+        self.angle_kd = LoggedTunableNumber(
+            "DriveWaypoint/angleKd", TRAJECTORY_ANGLE_D_GAIN
         )
 
-        self.driveTolerance = LoggedTunableNumber(
-            "DriveWaypoint/driveTolerance", 2 * kMetersPerInch
+        self.drive_max_vel = LoggedTunableNumber(
+            "DriveWaypoint/driveMaxVel", MAX_FORWARD_LINEAR_VELOCITY
         )
-        self.angleToleranceDegrees = LoggedTunableNumber(
+        self.drive_max_accel = LoggedTunableNumber(
+            "DriveWaypoint/driveMaxAccel", MAX_FORWARD_LINEAR_ACCELERATION_WAYPOINT
+        )
+        self.angle_max_vel = LoggedTunableNumber(
+            "DriveWaypoint/angleMaxVel", MAX_ROTATION_ANGULAR_VELOCITY
+        )
+        self.angle_max_accel = LoggedTunableNumber(
+            "DriveWaypoint/angleMaxAccel", MAX_ROTATION_ANGULAR_ACCELERATION
+        )
+
+        self.drive_tolerance = LoggedTunableNumber(
+            "DriveWaypoint/driveTolerance", inches_to_meters(2.0)
+        )
+        self.angle_tolerance_degrees = LoggedTunableNumber(
             "DriveWaypoint/angleToleranceDegrees", 3.0
         )
 
-        self.xController = ProfiledPIDController(
-            self.driveKp.get(),
-            self.driveKi.get(),
-            self.driveKd.get(),
-            TrapezoidProfileConstraints(
-                self.driveMaxVel.get(), self.driveMaxAccel.get()
-            ),
+        xy_constraints = TrapezoidProfileConstraints(
+            self.drive_max_vel.get(), self.drive_max_accel.get()
         )
-        self.yController = ProfiledPIDController(
-            self.driveKp.get(),
-            self.driveKi.get(),
-            self.driveKd.get(),
-            TrapezoidProfileConstraints(
-                self.driveMaxVel.get(), self.driveMaxAccel.get()
-            ),
+        self.x_controller = ProfiledPIDController(
+            self.drive_kp.get(),
+            self.drive_ki.get(),
+            self.drive_kd.get(),
+            xy_constraints,
         )
-        self.thetaController = ProfiledPIDControllerRadians(
-            self.angleKp.get(),
-            self.angleKi.get(),
-            self.angleKd.get(),
+        self.y_controller = ProfiledPIDController(
+            self.drive_kp.get(),
+            self.drive_ki.get(),
+            self.drive_kd.get(),
+            xy_constraints,
+        )
+        self.theta_controller = ProfiledPIDControllerRadians(
+            self.angle_kp.get(),
+            self.angle_ki.get(),
+            self.angle_kd.get(),
             TrapezoidProfileRadiansConstraints(
-                self.angleMaxVel.get(), self.angleMaxAccel.get()
+                self.angle_max_vel.get(), self.angle_max_accel.get()
             ),
         )
 
-        self.thetaController.enable_continuous_input(-pi, pi)
-        self.xController.set_tolerance(self.driveTolerance.get())
-        self.yController.set_tolerance(self.driveTolerance.get())
-        self.thetaController.set_tolerance(
-            self.angleToleranceDegrees.get() * kRadiansPerDegree
-        )
+        self.theta_controller.enable_continuous_input(-pi, pi)
+        self.theta_controller.set_tolerance(radians(self.angle_tolerance_degrees.get()))
 
-        self.driveKp.on_change(self.xController.set_p)
-        self.driveKi.on_change(self.xController.set_i)
-        self.driveKd.on_change(self.xController.set_d)
+        def _bind_translation_controller(controller: ProfiledPIDController) -> None:
+            controller.set_tolerance(self.drive_tolerance.get())
+            self.drive_kp.on_change(controller.set_p)
+            self.drive_ki.on_change(controller.set_i)
+            self.drive_kd.on_change(controller.set_d)
+            self.drive_tolerance.on_change(controller.set_tolerance)
+            self.drive_max_vel.on_change(
+                lambda value: controller.set_constraints(
+                    TrapezoidProfileConstraints(value, self.drive_max_accel.get())
+                )
+            )
+            self.drive_max_accel.on_change(
+                lambda value: controller.set_constraints(
+                    TrapezoidProfileConstraints(self.drive_max_vel.get(), value)
+                )
+            )
 
-        self.driveKp.on_change(self.yController.set_p)
-        self.driveKi.on_change(self.yController.set_i)
-        self.driveKd.on_change(self.yController.set_d)
+        _bind_translation_controller(self.x_controller)
+        _bind_translation_controller(self.y_controller)
 
-        self.angleKp.on_change(self.thetaController.set_p)
-        self.angleKi.on_change(self.thetaController.set_i)
-        self.angleKd.on_change(self.thetaController.set_d)
-
-        self.driveMaxVel.on_change(
-            lambda value: self.xController.set_constraints(
-                TrapezoidProfileConstraints(value, self.driveMaxAccel.get())
+        self.angle_kp.on_change(self.theta_controller.set_p)
+        self.angle_ki.on_change(self.theta_controller.set_i)
+        self.angle_kd.on_change(self.theta_controller.set_d)
+        self.angle_max_vel.on_change(
+            lambda value: self.theta_controller.set_constraints(
+                TrapezoidProfileRadiansConstraints(value, self.angle_max_accel.get())
             )
         )
-        self.driveMaxAccel.on_change(
-            lambda value: self.xController.set_constraints(
-                TrapezoidProfileConstraints(self.driveMaxVel.get(), value)
+        self.angle_max_accel.on_change(
+            lambda value: self.theta_controller.set_constraints(
+                TrapezoidProfileRadiansConstraints(self.angle_max_vel.get(), value)
             )
         )
-        self.driveMaxVel.on_change(
-            lambda value: self.yController.set_constraints(
-                TrapezoidProfileConstraints(value, self.driveMaxAccel.get())
-            )
-        )
-        self.driveMaxAccel.on_change(
-            lambda value: self.yController.set_constraints(
-                TrapezoidProfileConstraints(self.driveMaxVel.get(), value)
-            )
+        self.angle_tolerance_degrees.on_change(
+            lambda value: self.theta_controller.set_tolerance(radians(value))
         )
 
-        self.angleMaxVel.on_change(
-            lambda value: self.thetaController.set_constraints(
-                TrapezoidProfileRadiansConstraints(value, self.angleMaxAccel.get())
-            )
-        )
-        self.angleMaxAccel.on_change(
-            lambda value: self.thetaController.set_constraints(
-                TrapezoidProfileRadiansConstraints(self.angleMaxVel.get(), value)
-            )
-        )
-
-        self.driveTolerance.on_change(self.xController.set_tolerance)
-        self.driveTolerance.on_change(self.yController.set_tolerance)
-
-        self.angleToleranceDegrees.on_change(
-            lambda value: self.thetaController.set_tolerance(value * kRadiansPerDegree)
-        )
-
-        self.targetPose = self.targetSupplier()
+        self.target_pose = self.target_supplier()
 
     def initialize(self) -> None:
         self.running = True
-
         current_pose = RobotState.get_field_pose()
-        self.xController.reset(current_pose.x)
-        self.yController.reset(current_pose.y)
-
-        self.thetaController.reset(RobotState.get_rotation().radians(), 0)
+        self.x_controller.reset(current_pose.x)
+        self.y_controller.reset(current_pose.y)
+        self.theta_controller.reset(RobotState.get_rotation().radians(), 0)
 
     def execute(self) -> None:
         current_pose = RobotState.get_field_pose()
-        self.targetPose = self.targetSupplier()
+        self.target_pose = self.target_supplier()
 
         absolute_output = ChassisVelocities(
-            self.xController.calculate(
+            self.x_controller.calculate(
                 current_pose.x,
-                self.targetPose.x + self.xoff() * kWaypointJoystickVariation,
+                self.target_pose.x + self.x_offset() * WAYPOINT_JOYSTICK_VARIATION,
             ),
-            self.yController.calculate(
+            self.y_controller.calculate(
                 current_pose.y,
-                self.targetPose.y + self.yoff() * kWaypointJoystickVariation,
+                self.target_pose.y + self.y_offset() * WAYPOINT_JOYSTICK_VARIATION,
             ),
-            self.thetaController.calculate(
+            self.theta_controller.calculate(
                 RobotState.get_rotation().radians(),
-                self.targetPose.rotation().radians(),
+                self.target_pose.rotation().radians(),
             ),
         )
         Logger.record_output("waypoint/output", absolute_output)
-
         self.drive.arcade_drive_with_speeds(
             absolute_output, DriveSubsystem.CoordinateMode.FieldRelative
         )
@@ -219,9 +196,9 @@ class DriveWaypoint(Command):
     @autolog_output("waypoint/atPosition")
     def at_position(self) -> bool:
         return (
-            self.xController.at_goal()
-            and self.yController.at_goal()
-            and self.thetaController.at_goal()
+            self.x_controller.at_goal()
+            and self.y_controller.at_goal()
+            and self.theta_controller.at_goal()
         )
 
     def is_finished(self) -> bool:

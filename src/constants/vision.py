@@ -1,7 +1,9 @@
-from math import inf
+from dataclasses import dataclass
+from math import inf, radians
 from os import path
-from typing import Optional
-from wpimath import Pose3d, Rotation2d, Rotation3d, Transform3d, Translation2d
+
+from wpimath import Pose3d, Rotation3d, Transform3d, Translation2d
+from wpimath.units import inches_to_meters
 
 try:
     import robotpy_apriltag
@@ -11,39 +13,28 @@ except ImportError:
     AprilTagFieldLayout = None
 
 from .drive import (
-    kBackLeftWheelPosition,
-    kBackRightWheelPosition,
-    kFrontLeftWheelPosition,
-    kFrontRightWheelPosition,
+    BACK_LEFT_WHEEL_POSITION,
+    BACK_RIGHT_WHEEL_POSITION,
+    FRONT_LEFT_WHEEL_POSITION,
+    FRONT_RIGHT_WHEEL_POSITION,
 )
-from .field import kFieldLength, kFieldWidth
-from .math import kRadiansPerDegree, kMetersPerInch
+from .field import FIELD_LENGTH, FIELD_WIDTH
 
-kLimelightTargetInvalidValue = 0.0
-kLimelightTargetValidValue = 1.0
-kLimelightMinHorizontalFoV = Rotation2d.from_degrees(-29.8)
-kLimelightMaxHorizontalFoV = Rotation2d.from_degrees(29.8)
-kLimelightMinVerticalFoV = Rotation2d.from_degrees(-22.85)
-kLimelightMaxVerticalFoV = Rotation2d.from_degrees(22.85)
-kLimelightNetworkTableName = "limelight"
-kLimelightTargetValidKey = "tv"
-kLimelightTargetHorizontalAngleKey = "tx"
-kLimelightTargetVerticalAngleKey = "ty"
-kLimelightLEDModeKey = "ledMode"
-kLimelightTrackerModuleName = "limelight"
 
-# Photonvision related
-kPhotonvisionCameraName = "camcam"
-kPhotonvisionCameraArray = ["frontLeft", "frontRight", "backLeft", "backRight"]
+@dataclass(frozen=True, slots=True)
+class CameraConfig:
+    """NetworkTables/Sim name and robot-to-camera mount transform."""
 
-kCameraFOVHorizontal = 75.9  # degrees
-kCameraFOVVertical = 47.4  # degrees
+    name: str
+    transform: Transform3d
 
-kSimulationVariation = 0.0001  # meters, as a standard deviation
 
-kCameraLocationPublisherKey = "camera/location"
-kCameraMountHeight = 6 * kMetersPerInch  # ~6 in above each swerve module
-kCameraPitchDegrees = -30.0  # negative pitch aims upward in WPILib Z-up frame
+CAMERA_FOV_HORIZONTAL = 75.9  # degrees
+CAMERA_FOV_VERTICAL = 47.4  # degrees
+SIMULATION_VARIATION = 0.0001  # meters
+
+CAMERA_MOUNT_HEIGHT = inches_to_meters(6.0)  # ~6 in above each swerve module
+CAMERA_PITCH_DEGREES = -30.0  # negative pitch aims upward in WPILib Z-up frame
 
 
 def _corner_camera_transform(
@@ -54,311 +45,86 @@ def _corner_camera_transform(
         Pose3d(
             wheel_pos.x,
             wheel_pos.y,
-            kCameraMountHeight,
-            Rotation3d.from_degrees(0.0, kCameraPitchDegrees, yaw_degrees),
+            CAMERA_MOUNT_HEIGHT,
+            Rotation3d.from_degrees(0.0, CAMERA_PITCH_DEGREES, yaw_degrees),
         ),
     )
 
 
-kRobotToFLCameraTransform = _corner_camera_transform(kFrontLeftWheelPosition, 45.0)
-kRobotToFRCameraTransform = _corner_camera_transform(kFrontRightWheelPosition, -45.0)
-kRobotToBLCameraTransform = _corner_camera_transform(kBackLeftWheelPosition, 135.0)
-kRobotToBRCameraTransform = _corner_camera_transform(kBackRightWheelPosition, -135.0)
+CAMERAS: tuple[CameraConfig, ...] = (
+    CameraConfig(
+        "limelight-fl", _corner_camera_transform(FRONT_LEFT_WHEEL_POSITION, 45.0)
+    ),
+    CameraConfig(
+        "limelight-fr", _corner_camera_transform(FRONT_RIGHT_WHEEL_POSITION, -45.0)
+    ),
+    CameraConfig(
+        "limelight-bl", _corner_camera_transform(BACK_LEFT_WHEEL_POSITION, 135.0)
+    ),
+    CameraConfig(
+        "limelight-br", _corner_camera_transform(BACK_RIGHT_WHEEL_POSITION, -135.0)
+    ),
+)
 
-kMaxVisionAmbiguity = 0.3
-kMaxVisionZError = 0.75  # meters
-kXyStdDevCoeff = 0.02  # meters
-kThetaStdDevCoeff = inf  # radians
-
-kTargetName = "Target"
+MAX_VISION_AMBIGUITY = 0.3
+MAX_VISION_Z_ERROR = 0.75  # meters
+XY_STD_DEV_COEFF = 0.02  # meters
+THETA_STD_DEV_COEFF = inf  # radians
 
 
 class _AprilTagFieldLayoutDict:
-    """Lightweight field layout backed by `kApriltagPositionDict` until 2027 AprilTagFieldLayout ships."""
+    """Lightweight field layout backed by `APRILTAG_POSITIONS` until 2027 AprilTagFieldLayout ships."""
 
     def __init__(self, tags: dict[int, Pose3d]) -> None:
         self._tags = tags
 
-    def get_tag_pose(self, tag_id: int) -> Optional[Pose3d]:
+    def get_tag_pose(self, tag_id: int) -> Pose3d | None:
         return self._tags.get(tag_id)
 
     def get_field_length(self) -> float:
-        return kFieldLength
+        return FIELD_LENGTH
 
     def get_field_width(self) -> float:
-        return kFieldWidth
+        return FIELD_WIDTH
 
 
-kApriltagPositionDict = {
-    1: Pose3d(
-        (kMetersPerInch * 657.37),
-        (kMetersPerInch * 25.80),
-        (kMetersPerInch * 58.50),
-        Rotation3d(0.0, 0.0, 126 * kRadiansPerDegree),
-    ),
-    2: Pose3d(
-        (kMetersPerInch * 657.37),
-        (kMetersPerInch * 291.20),
-        (kMetersPerInch * 58.50),
-        Rotation3d(0.0, 0.0, 234 * kRadiansPerDegree),
-    ),
-    3: Pose3d(
-        (kMetersPerInch * 455.15),
-        (kMetersPerInch * 317.15),
-        (kMetersPerInch * 51.25),
-        Rotation3d(0.0, 0.0, 270 * kRadiansPerDegree),
-    ),
-    4: Pose3d(
-        (kMetersPerInch * 365.20),
-        (kMetersPerInch * 241.64),
-        (kMetersPerInch * 73.54),
-        Rotation3d(0.0, 30 * kRadiansPerDegree, 0.0),
-    ),
-    5: Pose3d(
-        (kMetersPerInch * 365.20),
-        (kMetersPerInch * 75.39),
-        (kMetersPerInch * 73.54),
-        Rotation3d(0.0, 30 * kRadiansPerDegree, 0.0),
-    ),
-    6: Pose3d(
-        (kMetersPerInch * 530.49),
-        (kMetersPerInch * 130.17),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 300 * kRadiansPerDegree),
-    ),
-    7: Pose3d(
-        (kMetersPerInch * 546.87),
-        (kMetersPerInch * 158.50),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 0.0),
-    ),
-    8: Pose3d(
-        (kMetersPerInch * 530.49),
-        (kMetersPerInch * 186.83),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 60 * kRadiansPerDegree),
-    ),
-    9: Pose3d(
-        (kMetersPerInch * 497.77),
-        (kMetersPerInch * 186.83),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 120 * kRadiansPerDegree),
-    ),
-    10: Pose3d(
-        (kMetersPerInch * 481.39),
-        (kMetersPerInch * 158.50),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 180 * kRadiansPerDegree),
-    ),
-    11: Pose3d(
-        (kMetersPerInch * 497.77),
-        (kMetersPerInch * 130.17),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 240 * kRadiansPerDegree),
-    ),
-    12: Pose3d(
-        (kMetersPerInch * 33.51),
-        (kMetersPerInch * 25.80),
-        (kMetersPerInch * 58.50),
-        Rotation3d(0.0, 0.0, 54 * kRadiansPerDegree),
-    ),
-    13: Pose3d(
-        (kMetersPerInch * 33.51),
-        (kMetersPerInch * 291.20),
-        (kMetersPerInch * 58.50),
-        Rotation3d(0.0, 0.0, 306 * kRadiansPerDegree),
-    ),
-    14: Pose3d(
-        (kMetersPerInch * 325.68),
-        (kMetersPerInch * 241.64),
-        (kMetersPerInch * 73.54),
-        Rotation3d(0.0, 30 * kRadiansPerDegree, 180 * kRadiansPerDegree),
-    ),
-    15: Pose3d(
-        (kMetersPerInch * 325.68),
-        (kMetersPerInch * 75.39),
-        (kMetersPerInch * 73.54),
-        Rotation3d(0.0, 30 * kRadiansPerDegree, 180 * kRadiansPerDegree),
-    ),
-    16: Pose3d(
-        (kMetersPerInch * 235.73),
-        (kMetersPerInch * -0.15),
-        (kMetersPerInch * 51.25),
-        Rotation3d(0.0, 0.0, 90 * kRadiansPerDegree),
-    ),
-    17: Pose3d(
-        (kMetersPerInch * 160.39),
-        (kMetersPerInch * 130.17),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 240 * kRadiansPerDegree),
-    ),
-    18: Pose3d(
-        (kMetersPerInch * 144.00),
-        (kMetersPerInch * 158.50),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 180 * kRadiansPerDegree),
-    ),
-    19: Pose3d(
-        (kMetersPerInch * 160.39),
-        (kMetersPerInch * 186.83),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 120 * kRadiansPerDegree),
-    ),
-    20: Pose3d(
-        (kMetersPerInch * 193.10),
-        (kMetersPerInch * 186.83),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 60 * kRadiansPerDegree),
-    ),
-    21: Pose3d(
-        (kMetersPerInch * 209.49),
-        (kMetersPerInch * 158.50),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 0.0),
-    ),
-    22: Pose3d(
-        (kMetersPerInch * 193.10),
-        (kMetersPerInch * 130.17),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 300 * kRadiansPerDegree),
-    ),
+def _tag_pose(
+    x_in: float, y_in: float, z_in: float, pitch_deg: float, yaw_deg: float
+) -> Pose3d:
+    return Pose3d(
+        inches_to_meters(x_in),
+        inches_to_meters(y_in),
+        inches_to_meters(z_in),
+        Rotation3d(0.0, radians(pitch_deg), radians(yaw_deg)),
+    )
+
+
+APRILTAG_POSITIONS: dict[int, Pose3d] = {
+    1: _tag_pose(657.37, 25.80, 58.50, 0.0, 126.0),
+    2: _tag_pose(657.37, 291.20, 58.50, 0.0, 234.0),
+    3: _tag_pose(455.15, 317.15, 51.25, 0.0, 270.0),
+    4: _tag_pose(365.20, 241.64, 73.54, 30.0, 0.0),
+    5: _tag_pose(365.20, 75.39, 73.54, 30.0, 0.0),
+    6: _tag_pose(530.49, 130.17, 12.13, 0.0, 300.0),
+    7: _tag_pose(546.87, 158.50, 12.13, 0.0, 0.0),
+    8: _tag_pose(530.49, 186.83, 12.13, 0.0, 60.0),
+    9: _tag_pose(497.77, 186.83, 12.13, 0.0, 120.0),
+    10: _tag_pose(481.39, 158.50, 12.13, 0.0, 180.0),
+    11: _tag_pose(497.77, 130.17, 12.13, 0.0, 240.0),
+    12: _tag_pose(33.51, 25.80, 58.50, 0.0, 54.0),
+    13: _tag_pose(33.51, 291.20, 58.50, 0.0, 306.0),
+    14: _tag_pose(325.68, 241.64, 73.54, 30.0, 180.0),
+    15: _tag_pose(325.68, 75.39, 73.54, 30.0, 180.0),
+    16: _tag_pose(235.73, -0.15, 51.25, 0.0, 90.0),
+    17: _tag_pose(160.39, 130.17, 12.13, 0.0, 240.0),
+    18: _tag_pose(144.00, 158.50, 12.13, 0.0, 180.0),
+    19: _tag_pose(160.39, 186.83, 12.13, 0.0, 120.0),
+    20: _tag_pose(193.10, 186.83, 12.13, 0.0, 60.0),
+    21: _tag_pose(209.49, 158.50, 12.13, 0.0, 0.0),
+    22: _tag_pose(193.10, 130.17, 12.13, 0.0, 300.0),
 }
 
-kApriltagPositionDictAndyMark = {
-    1: Pose3d(
-        (kMetersPerInch * 656.98),
-        (kMetersPerInch * 24.73),
-        (kMetersPerInch * 58.50),
-        Rotation3d(0.0, 0.0, 126 * kRadiansPerDegree),
-    ),
-    2: Pose3d(
-        (kMetersPerInch * 656.98),
-        (kMetersPerInch * 291.90),
-        (kMetersPerInch * 58.50),
-        Rotation3d(0.0, 0.0, 234 * kRadiansPerDegree),
-    ),
-    3: Pose3d(
-        (kMetersPerInch * 452.40),
-        (kMetersPerInch * 316.21),
-        (kMetersPerInch * 51.25),
-        Rotation3d(0.0, 0.0, 270 * kRadiansPerDegree),
-    ),
-    4: Pose3d(
-        (kMetersPerInch * 365.20),
-        (kMetersPerInch * 241.44),
-        (kMetersPerInch * 73.54),
-        Rotation3d(0.0, 30 * kRadiansPerDegree, 0.0),
-    ),
-    5: Pose3d(
-        (kMetersPerInch * 365.20),
-        (kMetersPerInch * 75.19),
-        (kMetersPerInch * 73.54),
-        Rotation3d(0.0, 30 * kRadiansPerDegree, 0.0),
-    ),
-    6: Pose3d(
-        (kMetersPerInch * 530.49),
-        (kMetersPerInch * 129.97),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 300 * kRadiansPerDegree),
-    ),
-    7: Pose3d(
-        (kMetersPerInch * 546.87),
-        (kMetersPerInch * 158.30),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 0.0),
-    ),
-    8: Pose3d(
-        (kMetersPerInch * 530.49),
-        (kMetersPerInch * 186.63),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 60 * kRadiansPerDegree),
-    ),
-    9: Pose3d(
-        (kMetersPerInch * 497.77),
-        (kMetersPerInch * 186.63),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 120 * kRadiansPerDegree),
-    ),
-    10: Pose3d(
-        (kMetersPerInch * 481.39),
-        (kMetersPerInch * 158.30),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 180 * kRadiansPerDegree),
-    ),
-    11: Pose3d(
-        (kMetersPerInch * 497.77),
-        (kMetersPerInch * 129.97),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 240 * kRadiansPerDegree),
-    ),
-    12: Pose3d(
-        (kMetersPerInch * 33.91),
-        (kMetersPerInch * 24.73),
-        (kMetersPerInch * 58.50),
-        Rotation3d(0.0, 0.0, 54 * kRadiansPerDegree),
-    ),
-    13: Pose3d(
-        (kMetersPerInch * 33.91),
-        (kMetersPerInch * 291.90),
-        (kMetersPerInch * 58.50),
-        Rotation3d(0.0, 0.0, 306 * kRadiansPerDegree),
-    ),
-    14: Pose3d(
-        (kMetersPerInch * 325.68),
-        (kMetersPerInch * 241.44),
-        (kMetersPerInch * 73.54),
-        Rotation3d(0.0, 30 * kRadiansPerDegree, 180 * kRadiansPerDegree),
-    ),
-    15: Pose3d(
-        (kMetersPerInch * 325.68),
-        (kMetersPerInch * 75.19),
-        (kMetersPerInch * 73.54),
-        Rotation3d(0.0, 30 * kRadiansPerDegree, 180 * kRadiansPerDegree),
-    ),
-    16: Pose3d(
-        (kMetersPerInch * 238.49),
-        (kMetersPerInch * 0.42),
-        (kMetersPerInch * 51.25),
-        Rotation3d(0.0, 0.0, 90 * kRadiansPerDegree),
-    ),
-    17: Pose3d(
-        (kMetersPerInch * 160.39),
-        (kMetersPerInch * 129.97),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 240 * kRadiansPerDegree),
-    ),
-    18: Pose3d(
-        (kMetersPerInch * 144.00),
-        (kMetersPerInch * 158.30),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 180 * kRadiansPerDegree),
-    ),
-    19: Pose3d(
-        (kMetersPerInch * 160.39),
-        (kMetersPerInch * 186.63),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 120 * kRadiansPerDegree),
-    ),
-    20: Pose3d(
-        (kMetersPerInch * 193.10),
-        (kMetersPerInch * 186.63),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 60 * kRadiansPerDegree),
-    ),
-    21: Pose3d(
-        (kMetersPerInch * 209.49),
-        (kMetersPerInch * 158.30),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 0.0),
-    ),
-    22: Pose3d(
-        (kMetersPerInch * 193.10),
-        (kMetersPerInch * 129.97),
-        (kMetersPerInch * 12.13),
-        Rotation3d(0.0, 0.0, 300 * kRadiansPerDegree),
-    ),
-}
-kApriltagFieldLayout = (
+APRILTAG_FIELD_LAYOUT = (
     AprilTagFieldLayout(
         path.join(
             path.dirname(__file__),
@@ -369,5 +135,5 @@ kApriltagFieldLayout = (
         )
     )
     if AprilTagFieldLayout is not None
-    else _AprilTagFieldLayoutDict(kApriltagPositionDict)
+    else _AprilTagFieldLayoutDict(APRILTAG_POSITIONS)
 )

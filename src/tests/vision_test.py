@@ -3,7 +3,7 @@ import importlib
 from wpimath import Pose2d, Pose3d, Rotation2d, Rotation3d, Transform3d
 from wpiutil.wpistruct import uint32
 
-from constants.vision import kRobotToFLCameraTransform
+from constants.vision import CAMERAS
 from subsystems.vision.visionio import (
     ObservationType,
     VisionSubsystemIO,
@@ -21,8 +21,8 @@ class _InjectedVisionIO(VisionSubsystemIO):
 
     def update_inputs(self, inputs: VisionSubsystemIO.VisionSubsystemIOInputs) -> None:
         inputs.connected = True
-        inputs.poseObservations = list(self._observations)
-        inputs.tagIds = [14]
+        inputs.pose_observations = list(self._observations)
+        inputs.tag_ids = [14]
 
     def update_camera_position(self, transform: Transform3d) -> None:
         pass
@@ -33,14 +33,14 @@ def test_vision_sim_processes_inputs_and_bitmask() -> None:
     # Tag 14 is at ~(8.27, 6.14, 1.87) facing -X; FL camera (+45 deg yaw, -30 deg pitch)
     # on a robot at (5.2, 6.14, -45 deg) aims directly toward Tag 14.
     sim_io = VisionSubsystemIOSim(
-        "limelight-fl",
-        kRobotToFLCameraTransform,
+        CAMERAS[0].name,
+        CAMERAS[0].transform,
         lambda: Pose2d(5.2, 6.14, Rotation2d.from_degrees(-45.0)),
     )
     vision = VisionSubsystem(observations.append, [sim_io])
     vision.periodic()
     assert len(observations) >= 1
-    assert any(obs.tagsUsed for obs in observations)
+    assert any(obs.tags_used for obs in observations)
 
 
 def test_vision_rejects_high_ambiguity_and_out_of_bounds() -> None:
@@ -81,7 +81,7 @@ def test_vision_accepts_tag_id_above_22() -> None:
     vision = VisionSubsystem(accepted.append, [_InjectedVisionIO([obs_30])])
     vision.periodic()
     assert len(accepted) == 1
-    assert accepted[0].tagsUsed == [30]
+    assert accepted[0].tags_used == [30]
 
 
 def test_photon_modules_import_safely() -> None:

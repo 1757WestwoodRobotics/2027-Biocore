@@ -1,4 +1,3 @@
-# Trajectory Following
 from dataclasses import dataclass
 
 try:
@@ -6,13 +5,13 @@ try:
     from pathplannerlib.path import PathConstraints
 except ImportError:
 
-    @dataclass
+    @dataclass(frozen=True, slots=True)
     class PIDConstants:  # type: ignore[no-redef]
         kP: float
         kI: float = 0.0
         kD: float = 0.0
 
-    @dataclass
+    @dataclass(frozen=True, slots=True)
     class PathConstraints:  # type: ignore[no-redef]
         maxVelocityMps: float
         maxAccelerationMpsSq: float
@@ -21,53 +20,45 @@ except ImportError:
 
 
 from .drive import (
-    kMaxWheelLinearVelocity,
-    kMaxWheelLinearAcceleration,
-    kMaxRotationAngularVelocity,
-    kMaxRotationAngularAcceleration,
+    MAX_ROTATION_ANGULAR_ACCELERATION,
+    MAX_ROTATION_ANGULAR_VELOCITY,
+    MAX_WHEEL_LINEAR_ACCELERATION,
+    MAX_WHEEL_LINEAR_VELOCITY,
 )
 
-kTrajectoryPositionPGainAuto = 4
-kTrajectoryPositionPGainVision = 5
-kTrajectoryPositionIGain = 0
-kTrajectoryPositionDGain = 0
+TRAJECTORY_POSITION_P_GAIN_AUTO = 4.0
+TRAJECTORY_POSITION_P_GAIN_VISION = 5.0
+TRAJECTORY_POSITION_I_GAIN = 0.0
+TRAJECTORY_POSITION_D_GAIN = 0.0
 
-kTrajectoryAnglePGain = 3
-kTrajectoryAngleIGain = 0
-kTrajectoryAngleDGain = 0
+TRAJECTORY_ANGLE_P_GAIN = 3.0
+TRAJECTORY_ANGLE_I_GAIN = 0.0
+TRAJECTORY_ANGLE_D_GAIN = 0.0
 
-kPathFollowingTranslationConstantsAuto = PIDConstants(
-    kTrajectoryPositionPGainAuto, kTrajectoryPositionIGain, kTrajectoryPositionDGain
+PATH_FOLLOWING_TRANSLATION_AUTO = PIDConstants(
+    TRAJECTORY_POSITION_P_GAIN_AUTO,
+    TRAJECTORY_POSITION_I_GAIN,
+    TRAJECTORY_POSITION_D_GAIN,
 )
-kPathFollowingTranslationConstantsVision = PIDConstants(
-    kTrajectoryPositionPGainVision, kTrajectoryPositionIGain, kTrajectoryPositionDGain
+PATH_FOLLOWING_TRANSLATION_VISION = PIDConstants(
+    TRAJECTORY_POSITION_P_GAIN_VISION,
+    TRAJECTORY_POSITION_I_GAIN,
+    TRAJECTORY_POSITION_D_GAIN,
 )
-kPathFollowingRotationConstants = PIDConstants(
-    kTrajectoryAnglePGain, kTrajectoryAngleIGain, kTrajectoryAngleDGain
-)
-
-kPathfindingConstraints = PathConstraints(
-    kMaxWheelLinearVelocity / 4,
-    kMaxWheelLinearAcceleration / 4,
-    kMaxRotationAngularVelocity / 2,
-    kMaxRotationAngularAcceleration / 2,
+PATH_FOLLOWING_ROTATION = PIDConstants(
+    TRAJECTORY_ANGLE_P_GAIN,
+    TRAJECTORY_ANGLE_I_GAIN,
+    TRAJECTORY_ANGLE_D_GAIN,
 )
 
+PATHFINDING_CONSTRAINTS = PathConstraints(
+    MAX_WHEEL_LINEAR_VELOCITY / 4,
+    MAX_WHEEL_LINEAR_ACCELERATION / 4,
+    MAX_ROTATION_ANGULAR_VELOCITY / 2,
+    MAX_ROTATION_ANGULAR_ACCELERATION / 2,
+)
 
-# waypoint
-kMaxWaypointTranslationalVelocity = kMaxWheelLinearVelocity
-kMaxWaypointTranslationalAcceleration = kMaxWaypointTranslationalVelocity * 3
-
-kWaypointJoystickVariation = 0.1
-"""meters"""
-kWaypointActiveKey = "waypoint/active"
-kWaypointAtTargetKey = "waypoint/atPosition"
-
-kTargetWaypointPoseKey = "waypoint/target"
-kTargetWaypointXControllerKey = "waypoint/x"
-kTargetWaypointYControllerKey = "waypoint/y"
-kTargetWaypointThetaControllerKey = "waypoint/theta"
-
-kRotationPGain = 0.2
-kRotationIGain = 0
-kRotationDGain = 0.00
+WAYPOINT_JOYSTICK_VARIATION = 0.1
+ROTATION_P_GAIN = 0.2
+ROTATION_I_GAIN = 0.0
+ROTATION_D_GAIN = 0.0

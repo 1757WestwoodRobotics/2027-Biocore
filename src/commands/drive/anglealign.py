@@ -1,58 +1,54 @@
-import typing
+from collections.abc import Callable
+
 from commands2 import Command
 from wpilib import Alliance, MatchState
 from wpimath import PIDController, Rotation2d
 
+from constants.trajectory import ROTATION_D_GAIN, ROTATION_I_GAIN, ROTATION_P_GAIN
 from robotstate import RobotState
 from subsystems.drive.drivesubsystem import DriveSubsystem
 from util.angleoptimize import optimize_angle
 
-from constants.trajectory import kRotationPGain, kRotationIGain, kRotationDGain
-
 
 class AngleAlignDrive(Command):
+    """Field-relative drive snapping heading to the nearest 60-degree increment."""
+
     def __init__(
         self,
         drive: DriveSubsystem,
-        forward: typing.Callable[[], float],
-        sideways: typing.Callable[[], float],
+        forward: Callable[[], float],
+        sideways: Callable[[], float],
     ) -> None:
-        Command.__init__(self)
-
+        super().__init__()
         self.drive = drive
         self.forward = forward
         self.sideways = sideways
-        self.rotationPid = PIDController(kRotationPGain, kRotationIGain, kRotationDGain)
-        self.targetRotation = Rotation2d()
+        self.rotation_pid = PIDController(
+            ROTATION_P_GAIN, ROTATION_I_GAIN, ROTATION_D_GAIN
+        )
+        self.target_rotation = Rotation2d()
         self.add_requirements(self.drive)
         self.set_name(type(self).__name__)
 
     def initialize(self) -> None:
         current_rotation = RobotState.get_rotation()
-        self.targetRotation = Rotation2d.from_degrees(
+        self.target_rotation = Rotation2d.from_degrees(
             round(current_rotation.degrees() / 60) * 60
         )
 
     def rotation(self) -> float:
         optimized_direction = optimize_angle(
-            RobotState.get_rotation(), self.targetRotation
+            RobotState.get_rotation(), self.target_rotation
         ).radians()
-        return self.rotationPid.calculate(
+        return self.rotation_pid.calculate(
             RobotState.get_rotation().radians(), optimized_direction
         )
 
     def execute(self) -> None:
-        if MatchState.get_alliance() == Alliance.RED:
-            self.drive.arcade_drive_with_factors(
-                -self.forward(),
-                -self.sideways(),
-                self.rotation(),
-                DriveSubsystem.CoordinateMode.FieldRelative,
-            )
-        else:
-            self.drive.arcade_drive_with_factors(
-                self.forward(),
-                self.sideways(),
-                self.rotation(),
-                DriveSubsystem.CoordinateMode.FieldRelative,
-            )
+        sign = -1.0 if MatchState.get_alliance() == Alliance.RED else 1.0
+        self.drive.arcade_drive_with_factors(
+            sign * self.forward(),
+            sign * self.sideways(),
+            self.rotation(),
+            DriveSubsystem.CoordinateMode.FieldRelative,
+        )

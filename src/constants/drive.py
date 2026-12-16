@@ -1,232 +1,173 @@
+from dataclasses import dataclass
 import math
 
 from phoenix6 import CANBus
 from phoenix6.configs.talon_fx_configs import CurrentLimitsConfigs
 from wpimath import DCMotor, SwerveDrive4Kinematics, Translation2d
+from wpimath.units import inches_to_meters
 
-from .math import (
-    kMetersPerInch,
-    kRadiansPerRevolution,
-    kMillisecondsPerSecond,
+
+@dataclass(frozen=True, slots=True)
+class PIDGains:
+    """Closed-loop PID + feedforward gains."""
+
+    p: float
+    i: float = 0.0
+    d: float = 0.0
+    v: float = 0.0
+    s: float = 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class SwerveModuleConfig:
+    """Hardware IDs, inversions, gearing, and geometry for one swerve corner."""
+
+    name: str
+    wheel_position: Translation2d
+    drive_motor_id: int
+    drive_inverted: bool
+    drive_gearing: float
+    steer_motor_id: int
+    steer_inverted: bool
+    steer_gearing: float
+    encoder_id: int
+    encoder_offset: float
+    canbus: CANBus
+
+
+# Robot physical parameters
+ROBOT_WIDTH = inches_to_meters(30.5)
+ROBOT_LENGTH = inches_to_meters(24.5)
+
+SWERVE_MODULE_OFFSET_WIDTH = inches_to_meters(12.375)
+SWERVE_MODULE_OFFSET_LENGTH = inches_to_meters(9.375)
+SWERVE_MODULE_RADIUS = math.hypot(
+    SWERVE_MODULE_OFFSET_WIDTH, SWERVE_MODULE_OFFSET_LENGTH
 )
 
-# Robot Physical parameters
-kRobotWidth = 30.5 * kMetersPerInch
-"""meters"""
-
-kRobotLength = 24.5 * kMetersPerInch
-"""meters"""
-
-kSwerveModuleCenterToRobotCenterWidth = 12.375 * kMetersPerInch
-"""meters"""
-kSwerveModuleCenterToRobotCenterLength = 9.375 * kMetersPerInch
-"""meters"""
-
-kSwerveModuleDistanceFromRobotCenter = pow(
-    pow(kSwerveModuleCenterToRobotCenterWidth, 2)
-    + pow(kSwerveModuleCenterToRobotCenterLength, 2),
-    0.5,
+FRONT_LEFT_WHEEL_POSITION = Translation2d(
+    SWERVE_MODULE_OFFSET_LENGTH, SWERVE_MODULE_OFFSET_WIDTH
 )
-"""meters (c = (a^2 + b^2) ^ 0.5)"""
-
-kFrontLeftWheelPosition = Translation2d(
-    kSwerveModuleCenterToRobotCenterLength,
-    kSwerveModuleCenterToRobotCenterWidth,
+FRONT_RIGHT_WHEEL_POSITION = Translation2d(
+    SWERVE_MODULE_OFFSET_LENGTH, -SWERVE_MODULE_OFFSET_WIDTH
 )
-"""[meters, meters]"""
-
-kFrontRightWheelPosition = Translation2d(
-    kSwerveModuleCenterToRobotCenterLength,
-    -kSwerveModuleCenterToRobotCenterWidth,
+BACK_LEFT_WHEEL_POSITION = Translation2d(
+    -SWERVE_MODULE_OFFSET_LENGTH, SWERVE_MODULE_OFFSET_WIDTH
 )
-"""[meters, meters]"""
-
-kBackLeftWheelPosition = Translation2d(
-    -kSwerveModuleCenterToRobotCenterLength,
-    kSwerveModuleCenterToRobotCenterWidth,
+BACK_RIGHT_WHEEL_POSITION = Translation2d(
+    -SWERVE_MODULE_OFFSET_LENGTH, -SWERVE_MODULE_OFFSET_WIDTH
 )
-"""[meters, meters]"""
 
-kBackRightWheelPosition = Translation2d(
-    -kSwerveModuleCenterToRobotCenterLength,
-    -kSwerveModuleCenterToRobotCenterWidth,
-)
-"""[meters, meters]"""
+WHEEL_DIAMETER = inches_to_meters(4.0)
+WHEEL_RADIUS = WHEEL_DIAMETER / 2
+WHEEL_CIRCUMFERENCE = WHEEL_RADIUS * math.tau
 
-kWheelDiameter = 4 * kMetersPerInch
-"""meters"""
+DRIVE_GEARING_RATIO = (54 / 14) * (25 / 32) * (30 / 15)
+"""L2 gearing ratio."""
 
-kWheelRadius = kWheelDiameter / 2
-"""meters"""
+STEER_GEARING_RATIO_MK5I = 26.0
+STEER_GEARING_RATIO_MK5N = 287 / 11
 
-kWheelCircumference = kWheelRadius * 2 * math.pi
-"""meters"""
+MAX_MOTOR_ANGULAR_VELOCITY = DCMotor.kraken_x60().free_speed
+MAX_WHEEL_ANGULAR_VELOCITY = MAX_MOTOR_ANGULAR_VELOCITY / DRIVE_GEARING_RATIO
+MAX_WHEEL_LINEAR_VELOCITY = WHEEL_RADIUS * MAX_WHEEL_ANGULAR_VELOCITY
+MIN_WHEEL_LINEAR_VELOCITY = 0.002
 
-kWheelDistancePerRevolution = kWheelCircumference
-"""meters / revolution"""
+MAX_STEER_ANGULAR_VELOCITY_MK5I = MAX_MOTOR_ANGULAR_VELOCITY / STEER_GEARING_RATIO_MK5I
+MAX_STEER_ANGULAR_VELOCITY_MK5N = MAX_MOTOR_ANGULAR_VELOCITY / STEER_GEARING_RATIO_MK5N
 
-kWheelDistancePerRadian = kWheelDistancePerRevolution / kRadiansPerRevolution
-"""meters / radian"""
+MAX_FORWARD_LINEAR_VELOCITY = MAX_WHEEL_LINEAR_VELOCITY
+MAX_SIDEWAYS_LINEAR_VELOCITY = MAX_WHEEL_LINEAR_VELOCITY
+MAX_ROTATION_ANGULAR_VELOCITY = MAX_WHEEL_LINEAR_VELOCITY / SWERVE_MODULE_RADIUS
 
-kDriveGearingRatio = (54 / 14) * (25 / 32) * (30 / 15)
-"""dimensionless
-this is the L2 gearing ratio"""
+MAX_WHEEL_LINEAR_ACCELERATION = MAX_WHEEL_LINEAR_VELOCITY
+MAX_FORWARD_LINEAR_ACCELERATION = MAX_WHEEL_LINEAR_ACCELERATION
+MAX_FORWARD_LINEAR_ACCELERATION_WAYPOINT = MAX_FORWARD_LINEAR_ACCELERATION * 1.2
+MAX_SIDEWAYS_LINEAR_ACCELERATION = MAX_WHEEL_LINEAR_ACCELERATION
+MAX_ROTATION_ANGULAR_ACCELERATION = MAX_ROTATION_ANGULAR_VELOCITY / 0.5
 
-kSteerGearingRatioMk5i = 26 / 1
-"""dimensionless"""
+DRIVE_ACCEL_LIMIT = 7
 
-kSteerGearingRatioMk5n = 287 / 11
-"""dimensionless"""
+# CAN bus and Pigeon
+CANIVORE_BUS = CANBus("canivore")
+PIGEON_CAN_ID = 20
 
-kMaxMotorAngularVelocity = DCMotor.kraken_x60().free_speed
-"""radians / second"""
-
-kMaxWheelAngularVelocity = kMaxMotorAngularVelocity / kDriveGearingRatio
-"""radians / second"""
-
-kMaxWheelLinearVelocity = kWheelDistancePerRadian * kMaxWheelAngularVelocity
-"""meters / second"""
-
-kMinWheelLinearVelocity = 0.002
-"""meters / second"""
-
-kMaxSteerAngularVelocityMk5i = kMaxMotorAngularVelocity / kSteerGearingRatioMk5i
-"""radians / second"""
-
-kMaxSteerAngularVelocityMk5n = kMaxMotorAngularVelocity / kSteerGearingRatioMk5n
-"""radians / second"""
-
-kMaxForwardLinearVelocity = kMaxWheelLinearVelocity
-"""meters / second"""
-
-kMaxSidewaysLinearVelocity = kMaxWheelLinearVelocity
-"""meters / second"""
-
-kMaxRotationAngularVelocity = (
-    kMaxWheelLinearVelocity / kSwerveModuleDistanceFromRobotCenter
-)
-"""radians / second (omega = v / r)"""
-
-kMaxWheelLinearAcceleration = kMaxWheelLinearVelocity / 1
-"""meters / second^2"""
-
-kMaxForwardLinearAcceleration = kMaxWheelLinearAcceleration
-"""meters / second^2"""
-
-kMaxForwardLinearAccelerationWaypoint = kMaxForwardLinearAcceleration * 1.2
-"""meters / second^2"""
-
-kMaxSidewaysLinearAcceleration = kMaxWheelLinearAcceleration
-"""meters / second^2"""
-
-kMaxRotationAngularAcceleration = kMaxRotationAngularVelocity / 0.5
-"""radians / second^2"""
-
-kDriveAccelLimit = 7
-"""for slew rate limiter"""
-
-kFrontLeftModuleName = "front_left"
-kFrontRightModuleName = "front_right"
-kBackLeftModuleName = "back_left"
-kBackRightModuleName = "back_right"
-
-
-# CANivore
-kCANivoreCANBus = CANBus("canivore")
-
-# Motors
-kFrontLeftDriveMotorId = 32
-kFrontLeftSteerMotorId = 52
-kFrontRightDriveMotorId = 33
-kFrontRightSteerMotorId = 53
-kBackLeftDriveMotorId = 31
-kBackLeftSteerMotorId = 51
-kBackRightDriveMotorId = 30
-kBackRightSteerMotorId = 50
-
-kDriveCurrentLimit = (
+DRIVE_CURRENT_LIMIT = (
     CurrentLimitsConfigs()
     .with_supply_current_limit(40)
     .with_supply_current_limit_enable(True)
 )
-
-kSteerCurrentLimit = (
+STEER_CURRENT_LIMIT = (
     CurrentLimitsConfigs()
     .with_supply_current_limit(20)
     .with_supply_current_limit_enable(True)
 )
 
-kDriveAngularVelocityCoeff = 0.01  # while translating and rotating, need a bit extra motion to compensate for moving reference frame
+# Extra rotation compensation while translating and rotating
+DRIVE_ANGULAR_VELOCITY_COEFF = 0.01
 
-# Pigeon
-kPigeonCANId = 20
+DRIVE_PID = PIDGains(p=60.0, i=0.0, d=0.0, v=0.0, s=2.3611)
+STEER_PID = PIDGains(p=100.0, i=0.0, d=0.5, v=1.91, s=0.1)
 
-# Encoders
-kFrontLeftSteerEncoderId = 42
-kFrontRightSteerEncoderId = 43
-kBackLeftSteerEncoderId = 41
-kBackRightSteerEncoderId = 40
+NORMAL_SPEED_MULTIPLIER = 0.75
+TURBO_SPEED_MULTIPLIER = 0.95
 
-kConfigurationTimeoutLimit = int(5 * kMillisecondsPerSecond)
-"""milliseconds"""
+# Encoder offsets in rotations (see Phoenix Tuner Self-Test Snapshot procedure)
+SWERVE_MODULES: tuple[SwerveModuleConfig, ...] = (
+    SwerveModuleConfig(
+        name="front_left",
+        wheel_position=FRONT_LEFT_WHEEL_POSITION,
+        drive_motor_id=32,
+        drive_inverted=True,
+        drive_gearing=DRIVE_GEARING_RATIO,
+        steer_motor_id=52,
+        steer_inverted=True,
+        steer_gearing=STEER_GEARING_RATIO_MK5I,
+        encoder_id=42,
+        encoder_offset=-0.142334,
+        canbus=CANIVORE_BUS,
+    ),
+    SwerveModuleConfig(
+        name="front_right",
+        wheel_position=FRONT_RIGHT_WHEEL_POSITION,
+        drive_motor_id=33,
+        drive_inverted=False,
+        drive_gearing=DRIVE_GEARING_RATIO,
+        steer_motor_id=53,
+        steer_inverted=True,
+        steer_gearing=STEER_GEARING_RATIO_MK5I,
+        encoder_id=43,
+        encoder_offset=0.281738,
+        canbus=CANIVORE_BUS,
+    ),
+    SwerveModuleConfig(
+        name="back_left",
+        wheel_position=BACK_LEFT_WHEEL_POSITION,
+        drive_motor_id=31,
+        drive_inverted=True,
+        drive_gearing=DRIVE_GEARING_RATIO,
+        steer_motor_id=51,
+        steer_inverted=True,
+        steer_gearing=STEER_GEARING_RATIO_MK5I,
+        encoder_id=41,
+        encoder_offset=0.479248,
+        canbus=CANIVORE_BUS,
+    ),
+    SwerveModuleConfig(
+        name="back_right",
+        wheel_position=BACK_RIGHT_WHEEL_POSITION,
+        drive_motor_id=30,
+        drive_inverted=False,
+        drive_gearing=DRIVE_GEARING_RATIO,
+        steer_motor_id=50,
+        steer_inverted=True,
+        steer_gearing=STEER_GEARING_RATIO_MK5I,
+        encoder_id=40,
+        encoder_offset=0.316162,
+        canbus=CANIVORE_BUS,
+    ),
+)
 
-kDrivePIDSlot = 0
-kDrivePGain = 60.0
-kDriveIGain = 0.0
-kDriveDGain = 0.0
-kDriveVGain = 0
-kDriveSGain = 2.3611
-
-kSteerPIDSlot = 0
-kSteerPGain = 100.0
-kSteerIGain = 0.0
-kSteerDGain = 0.5
-kSteerVGain = 1.91
-kSteerSGain = 0.1
-
-kFrontLeftDriveInverted = True
-kFrontRightDriveInverted = False
-kBackLeftDriveInverted = True
-kBackRightDriveInverted = False
-
-kFrontLeftSteerInverted = True
-kFrontRightSteerInverted = True
-kBackLeftSteerInverted = True
-kBackRightSteerInverted = True
-
-"""
-To determine encoder offsets (with robot ON and DISABLED):
-  1. Rotate all swerve modules so that the wheels:
-     * are running in the forwards-backwards direction
-     * have the wheel bevel gears facing inwards towards the
-       center-line of the robot
-  2. Run Phoenix Tuner
-  3. Select desired encoder
-  4. Go to "Config" tab
-  5. Click "Factory Default"
-  6. Go to "Self-Test Snapshot" tab
-  7. Click "Self-Test Snapshot"
-  8. Record value from line: "Absolute Position (unsigned):"
-"""
-kFrontLeftAbsoluteEncoderOffset = -0.142334
-"""rotations"""
-
-kFrontRightAbsoluteEncoderOffset = 0.281738
-"""rotations"""
-
-kBackLeftAbsoluteEncoderOffset = 0.479248
-"""rotations"""
-
-kBackRightAbsoluteEncoderOffset = 0.316162
-"""rotations"""
-
-kNormalSpeedMultiplier = 0.75  # 3/4 full speed
-kTurboSpeedMultiplier = 0.95  # full speed!!!
-
-
-kDriveKinematics = SwerveDrive4Kinematics(
-    kFrontLeftWheelPosition,
-    kFrontRightWheelPosition,
-    kBackLeftWheelPosition,
-    kBackRightWheelPosition,
+DRIVE_KINEMATICS = SwerveDrive4Kinematics(
+    *(module.wheel_position for module in SWERVE_MODULES)
 )

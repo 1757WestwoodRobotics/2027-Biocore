@@ -48,44 +48,45 @@ def test_orion_simulation_lifecycle(tmp_path, monkeypatch) -> None:
         assert bot.sim_manager is not None
         assert bot.sim_manager.active is True
 
+        def step_cycle(periodic_fn) -> None:
+            Logger.periodic_before_user()
+            periodic_fn()
+            bot.robot_periodic()
+            bot.simulation_periodic()
+            Logger.periodic_after_user(1000, 100)
+
         # Select Fallback Drive Forward and verify enabled auto -> teleop cancel stops drive
         bot.container.chooser.set_default("Fallback Drive Forward")
         DriverStationSim.set_enabled(False)
         DriverStationSim.notify_new_data()
-        bot.robot_periodic()
-        bot.simulation_periodic()
         bot.disabled_start()
-        bot.disabled_periodic()
+        step_cycle(bot.disabled_periodic)
 
         DriverStationSim.set_robot_mode(hal.RobotMode.AUTONOMOUS)
         DriverStationSim.set_enabled(True)
         DriverStationSim.notify_new_data()
         bot.autonomous_start()
-        assert bot.autonomousCommand is not None
-        assert bot.autonomousCommand.get_name() == "Fallback Drive Forward"
-        assert CommandScheduler.get_instance().is_scheduled(bot.autonomousCommand)
-        bot.autonomous_periodic()
-        bot.robot_periodic()
-        bot.simulation_periodic()
+        assert bot.autonomous_command is not None
+        assert bot.autonomous_command.get_name() == "Fallback Drive Forward"
+        assert CommandScheduler.get_instance().is_scheduled(bot.autonomous_command)
+        step_cycle(bot.autonomous_periodic)
         assert any(
-            abs(s.velocity) > 0.1 for s in bot.container.drive.expectedSwerveStates
+            abs(s.velocity) > 0.1 for s in bot.container.drive.expected_swerve_states
         )
 
         DriverStationSim.set_robot_mode(hal.RobotMode.TELEOPERATED)
         DriverStationSim.notify_new_data()
         bot.teleop_start()
-        assert not CommandScheduler.get_instance().is_scheduled(bot.autonomousCommand)
+        assert not CommandScheduler.get_instance().is_scheduled(bot.autonomous_command)
         assert all(
-            abs(s.velocity) < 1e-6 for s in bot.container.drive.expectedSwerveStates
+            abs(s.velocity) < 1e-6 for s in bot.container.drive.expected_swerve_states
         )
-        bot.teleop_periodic()
-        bot.robot_periodic()
-        bot.simulation_periodic()
+        step_cycle(bot.teleop_periodic)
 
         DriverStationSim.set_robot_mode(hal.RobotMode.UTILITY)
         DriverStationSim.notify_new_data()
         bot.utility_start()
-        bot.utility_periodic()
+        step_cycle(bot.utility_periodic)
     finally:
         DriverStationSim.set_enabled(False)
         DriverStationSim.notify_new_data()

@@ -1,57 +1,33 @@
 from math import pi
+
 from wpilib import Alliance, MatchState
 from wpimath import Pose2d, Rotation2d, Translation2d
 
-from constants.field import kFieldWidth, kFieldLength
+from constants.field import FIELD_LENGTH, FIELD_WIDTH
 
 
-class FlipUtil:
-    """
-    Utility for flipping wpilib geometry classes based on current alliance
-    """
+def should_flip() -> bool:
+    """Return True if field geometry should be mirrored for the Red alliance."""
+    return MatchState.get_alliance() == Alliance.RED
 
-    @staticmethod
-    def should_flip() -> bool:
-        """
-        Determine whether to flip based on current alliance
 
-        :return: True if should flip, False otherwise
-        """
-        return MatchState.get_alliance() == Alliance.RED
+def field_translation(translation: Translation2d) -> Translation2d:
+    """Flip a `Translation2d` across the field when on the Red alliance."""
+    if should_flip():
+        return Translation2d(FIELD_LENGTH, FIELD_WIDTH) - translation
+    return translation
 
-    @staticmethod
-    def field_pose(pose: Pose2d) -> Pose2d:
-        """
-        Flip a Pose2d based on current alliance
 
-        :param pose: The Pose2d to potentially flip
-        :return: The flipped or original Pose2d
-        """
-        return Pose2d(
-            FlipUtil.field_translation(pose.translation()),
-            FlipUtil.field_rotation(pose.rotation()),
-        )
+def field_rotation(rotation: Rotation2d) -> Rotation2d:
+    """Flip a `Rotation2d` by 180 degrees when on the Red alliance."""
+    if should_flip():
+        return rotation - Rotation2d(pi)
+    return rotation
 
-    @staticmethod
-    def field_translation(translation: Translation2d) -> Translation2d:
-        """
-        Flip a Translation2d based on current alliance
 
-        :param translation: The Translation2d to potentially flip
-        :return: The flipped or original Translation2d
-        """
-        if FlipUtil.should_flip():
-            return Translation2d(kFieldLength, kFieldWidth) - translation
-        return translation
-
-    @staticmethod
-    def field_rotation(rotation: Rotation2d) -> Rotation2d:
-        """
-        Flip a Rotation2d based on current alliance
-
-        :param rotation: The Rotation2d to potentially flip
-        :return: The flipped or original Rotation2d
-        """
-        if FlipUtil.should_flip():
-            return rotation - Rotation2d(pi)
-        return rotation
+def field_pose(pose: Pose2d) -> Pose2d:
+    """Flip a `Pose2d` based on the current alliance."""
+    return Pose2d(
+        field_translation(pose.translation()),
+        field_rotation(pose.rotation()),
+    )

@@ -1,11 +1,9 @@
 from enum import Enum, auto
+from typing import cast
 
-from typing import Tuple, cast
 from commands2 import Subsystem
-
-from pykit.logger import Logger
 from pykit.autolog import autolog_output, autologgable_output
-
+from pykit.logger import Logger
 from wpilib import Alliance, MatchState, RobotBase
 from wpimath import (
     ChassisVelocities,
@@ -25,39 +23,35 @@ except ImportError:
     PPHolonomicDriveController = None
     RobotConfig = None
 
-from robotstate import RobotState
-from subsystems.drive.swervemodule import SwerveModule
-from subsystems.drive.driveio import DriveIO
-from subsystems.drive.swervemoduleio import SwerveModuleIO
-
-from constants import kRobotUpdatePeriod
+from constants import ROBOT_UPDATE_PERIOD
 from constants.drive import (
-    kFrontLeftModuleName,
-    kFrontRightModuleName,
-    kBackLeftModuleName,
-    kBackRightModuleName,
-    kMaxWheelLinearVelocity,
-    kMaxForwardLinearVelocity,
-    kMaxSidewaysLinearVelocity,
-    kMaxRotationAngularVelocity,
-    kDriveAngularVelocityCoeff,
-    kDriveKinematics,
-    kFrontLeftWheelPosition,
-    kFrontRightWheelPosition,
-    kBackLeftWheelPosition,
-    kBackRightWheelPosition,
+    BACK_LEFT_WHEEL_POSITION,
+    BACK_RIGHT_WHEEL_POSITION,
+    DRIVE_ANGULAR_VELOCITY_COEFF,
+    DRIVE_KINEMATICS,
+    FRONT_LEFT_WHEEL_POSITION,
+    FRONT_RIGHT_WHEEL_POSITION,
+    MAX_FORWARD_LINEAR_VELOCITY,
+    MAX_ROTATION_ANGULAR_VELOCITY,
+    MAX_SIDEWAYS_LINEAR_VELOCITY,
+    MAX_WHEEL_LINEAR_VELOCITY,
+    SWERVE_MODULES,
 )
 from constants.trajectory import (
-    kPathFollowingTranslationConstantsAuto,
-    kPathFollowingRotationConstants,
+    PATH_FOLLOWING_ROTATION,
+    PATH_FOLLOWING_TRANSLATION_AUTO,
 )
-from util.logtracer import LogTracer
-from util import convenientmath
+from robotstate import RobotState
+from subsystems.drive.driveio import DriveIO
+from subsystems.drive.swervemodule import SwerveModule
+from subsystems.drive.swervemoduleio import SwerveModuleIO
+from util import convenientmath, logtracer
 
 
-# pylint: disable-next=too-many-instance-attributes
 @autologgable_output
 class DriveSubsystem(Subsystem):
+    """Holonomic 4-corner swerve drivetrain subsystem."""
+
     class CoordinateMode(Enum):
         RobotRelative = auto()
         FieldRelative = auto()
@@ -65,43 +59,29 @@ class DriveSubsystem(Subsystem):
     def __init__(
         self,
         io: DriveIO,
-        module_io: Tuple[
+        module_io: tuple[
             SwerveModuleIO, SwerveModuleIO, SwerveModuleIO, SwerveModuleIO
         ],
     ) -> None:
-        Subsystem.__init__(self)
+        super().__init__()
         self.set_name(type(self).__name__)
         self.io = io
         self.inputs = DriveIO.DriveIOInputs()
 
-        front_left_io, front_right_io, back_left_io, back_right_io = module_io
-        self.frontLeftModule = SwerveModule(
-            kFrontLeftModuleName,
-            front_left_io,
+        self.modules = tuple(
+            SwerveModule(cfg.name, mod_io)
+            for cfg, mod_io in zip(SWERVE_MODULES, module_io)
         )
-        self.frontRightModule = SwerveModule(
-            kFrontRightModuleName,
-            front_right_io,
-        )
-        self.backLeftModule = SwerveModule(
-            kBackLeftModuleName,
-            back_left_io,
-        )
-        self.backRightModule = SwerveModule(
-            kBackRightModuleName,
-            back_right_io,
-        )
+        (
+            self.front_left_module,
+            self.front_right_module,
+            self.back_left_module,
+            self.back_right_module,
+        ) = self.modules
 
-        self.modules = (
-            self.frontLeftModule,
-            self.frontRightModule,
-            self.backLeftModule,
-            self.backRightModule,
-        )
-
-        self.rawGyroRotation = Rotation2d()
-        self.lastModulePositions = self.get_module_positions()
-        self.fieldSpeeds = ChassisVelocities()
+        self.raw_gyro_rotation = Rotation2d()
+        self.last_module_positions = self.get_module_positions()
+        self.field_speeds = ChassisVelocities()
 
         if (
             AutoBuilder is not None
@@ -114,15 +94,15 @@ class DriveSubsystem(Subsystem):
                 self.get_robot_relative_speeds,
                 self.drive_path_planned,
                 PPHolonomicDriveController(
-                    kPathFollowingTranslationConstantsAuto,
-                    kPathFollowingRotationConstants,
+                    PATH_FOLLOWING_TRANSLATION_AUTO,
+                    PATH_FOLLOWING_ROTATION,
                 ),
                 RobotConfig.fromGUISettings(),
                 lambda: MatchState.get_alliance() == Alliance.RED,
                 self,
             )
 
-        self.expectedSwerveStates: tuple[
+        self.expected_swerve_states: tuple[
             SwerveModuleVelocity,
             SwerveModuleVelocity,
             SwerveModuleVelocity,
@@ -137,38 +117,31 @@ class DriveSubsystem(Subsystem):
     @autolog_output(key="drive/swerve/expected")
     def get_swerve_expected_state(
         self,
-    ) -> Tuple[
+    ) -> tuple[
         SwerveModuleVelocity,
         SwerveModuleVelocity,
         SwerveModuleVelocity,
         SwerveModuleVelocity,
     ]:
-        return self.expectedSwerveStates
+        return self.expected_swerve_states
 
     def get_raw_rotation(self) -> Rotation2d:
-        return self.rawGyroRotation
+        return self.raw_gyro_rotation
 
     def defense_state(self) -> None:
-        def set_module_to(module: SwerveModule, angle: Rotation2d) -> None:
+        wheel_positions = (
+            FRONT_LEFT_WHEEL_POSITION,
+            FRONT_RIGHT_WHEEL_POSITION,
+            BACK_LEFT_WHEEL_POSITION,
+            BACK_RIGHT_WHEEL_POSITION,
+        )
+        for module, wheel_pos in zip(self.modules, wheel_positions):
             module.set_wheel_linear_velocity_target(0)
-            module.set_swerve_angle_target(angle)
-
-        set_module_to(
-            self.frontLeftModule, kFrontLeftWheelPosition.angle() or Rotation2d()
-        )
-        set_module_to(
-            self.frontRightModule, kFrontRightWheelPosition.angle() or Rotation2d()
-        )
-        set_module_to(
-            self.backLeftModule, kBackLeftWheelPosition.angle() or Rotation2d()
-        )
-        set_module_to(
-            self.backRightModule, kBackRightWheelPosition.angle() or Rotation2d()
-        )
+            module.set_swerve_angle_target(wheel_pos.angle() or Rotation2d())
 
     @autolog_output(key="Robot/relSpeeds")
     def get_robot_relative_speeds(self) -> ChassisVelocities:
-        return kDriveKinematics.to_chassis_velocities(self.get_module_states())
+        return DRIVE_KINEMATICS.to_chassis_velocities(self.get_module_states())
 
     @autolog_output(key="Robot/speeds")
     def get_field_relative_speeds(self) -> ChassisVelocities:
@@ -182,17 +155,17 @@ class DriveSubsystem(Subsystem):
     @autolog_output(key="drive/swerve/real")
     def get_module_states(
         self,
-    ) -> Tuple[
+    ) -> tuple[
         SwerveModuleVelocity,
         SwerveModuleVelocity,
         SwerveModuleVelocity,
         SwerveModuleVelocity,
     ]:
         return (
-            self.frontLeftModule.get_state(),
-            self.frontRightModule.get_state(),
-            self.backLeftModule.get_state(),
-            self.backRightModule.get_state(),
+            self.front_left_module.state,
+            self.front_right_module.state,
+            self.back_left_module.state,
+            self.back_right_module.state,
         )
 
     def reset_swerve_modules(self) -> None:
@@ -201,36 +174,33 @@ class DriveSubsystem(Subsystem):
 
     def apply_states(
         self,
-        module_states: Tuple[
+        module_states: tuple[
             SwerveModuleVelocity,
             SwerveModuleVelocity,
             SwerveModuleVelocity,
             SwerveModuleVelocity,
         ],
     ) -> None:
-        (
-            front_left_state,
-            front_right_state,
-            back_left_state,
-            back_right_state,
-        ) = SwerveDrive4Kinematics.desaturate_wheel_velocities(
-            module_states, kMaxWheelLinearVelocity
+        desaturated = cast(
+            tuple[
+                SwerveModuleVelocity,
+                SwerveModuleVelocity,
+                SwerveModuleVelocity,
+                SwerveModuleVelocity,
+            ],
+            tuple(
+                SwerveDrive4Kinematics.desaturate_wheel_velocities(
+                    module_states, MAX_WHEEL_LINEAR_VELOCITY
+                )
+            ),
         )
-
-        self.expectedSwerveStates = (
-            front_left_state,
-            front_right_state,
-            back_left_state,
-            back_right_state,
-        )
-        self.frontLeftModule.apply_state(front_left_state)
-        self.frontRightModule.apply_state(front_right_state)
-        self.backLeftModule.apply_state(back_left_state)
-        self.backRightModule.apply_state(back_right_state)
+        self.expected_swerve_states = desaturated
+        for module, state in zip(self.modules, desaturated):
+            module.apply_state(state)
 
     @autolog_output(key="Robot/velocity")
     def get_angular_velocity(self) -> float:
-        """radians"""
+        """Current robot yaw angular velocity in rad/s."""
         if RobotBase.is_simulation() and not Logger.is_replay():
             return self.get_robot_relative_speeds().omega
         return self.inputs.gyro_yaw_rate_rad_per_sec
@@ -244,33 +214,29 @@ class DriveSubsystem(Subsystem):
         SwerveModulePosition,
     ]:
         return (
-            self.frontLeftModule.get_position(),
-            self.frontRightModule.get_position(),
-            self.backLeftModule.get_position(),
-            self.backRightModule.get_position(),
+            self.front_left_module.position,
+            self.front_right_module.position,
+            self.back_left_module.position,
+            self.back_right_module.position,
         )
 
     def periodic(self) -> None:
-        """
-        Called periodically when it can be called. Updates the robot's
-        odometry with sensor data.
-        """
-        LogTracer.reset_outer("DriveSubsystemPeriodic")
-        self.io.update_inputs(self.inputs)
-        LogTracer.record("IOUpdate")
-        if self.inputs.connected:
-            self.rawGyroRotation = Rotation2d(self.inputs.gyro_yaw_rad)
-        else:
-            self.rawGyroRotation += Rotation2d(
-                kDriveKinematics.to_twist2d(
-                    self.lastModulePositions, self.get_module_positions()
-                ).dtheta
-            )  # base the gyro off of the swerves
-        self.lastModulePositions = self.get_module_positions()
-        LogTracer.record("StateUpdate")
-        Logger.process_inputs("Drive", self.inputs)
-        LogTracer.record("LoggerProcessInputs")
-        LogTracer.record_total()
+        with logtracer.trace("DriveSubsystemPeriodic"):
+            self.io.update_inputs(self.inputs)
+            logtracer.record("IOUpdate")
+            positions = self.get_module_positions()
+            if self.inputs.connected:
+                self.raw_gyro_rotation = Rotation2d(self.inputs.gyro_yaw_rad)
+            else:
+                self.raw_gyro_rotation += Rotation2d(
+                    DRIVE_KINEMATICS.to_twist2d(
+                        self.last_module_positions, positions
+                    ).dtheta
+                )
+            self.last_module_positions = positions
+            logtracer.record("StateUpdate")
+            Logger.process_inputs("Drive", self.inputs)
+            logtracer.record("LoggerProcessInputs")
 
         for module in self.modules:
             module.periodic()
@@ -282,28 +248,23 @@ class DriveSubsystem(Subsystem):
         rotation_speed_factor: float,
         coordinate_mode: CoordinateMode,
     ) -> None:
-        """
-        Drives the robot using arcade controls.
-        """
+        """Drive the robot using normalized [-1, 1] translational and rotational factors."""
         forward_speed_factor = convenientmath.clamp(forward_speed_factor, -1, 1)
         sideways_speed_factor = convenientmath.clamp(sideways_speed_factor, -1, 1)
         rotation_speed_factor = convenientmath.clamp(rotation_speed_factor, -1, 1)
 
-        combined_linear_factor = Translation2d(
+        combined_linear = Translation2d(
             forward_speed_factor, sideways_speed_factor
         ).norm()
-
-        # prevent combined forward & sideways inputs from exceeding the max linear velocity
-        if combined_linear_factor > 1.0:
-            forward_speed_factor = forward_speed_factor / combined_linear_factor
-            sideways_speed_factor = sideways_speed_factor / combined_linear_factor
+        if combined_linear > 1.0:
+            forward_speed_factor /= combined_linear
+            sideways_speed_factor /= combined_linear
 
         chassis_speeds = ChassisVelocities(
-            forward_speed_factor * kMaxForwardLinearVelocity,
-            sideways_speed_factor * kMaxSidewaysLinearVelocity,
-            rotation_speed_factor * kMaxRotationAngularVelocity,
+            forward_speed_factor * MAX_FORWARD_LINEAR_VELOCITY,
+            sideways_speed_factor * MAX_SIDEWAYS_LINEAR_VELOCITY,
+            rotation_speed_factor * MAX_ROTATION_ANGULAR_VELOCITY,
         )
-
         self.arcade_drive_with_speeds(chassis_speeds, coordinate_mode)
 
     def drive_path_planned(
@@ -315,27 +276,27 @@ class DriveSubsystem(Subsystem):
 
     @autolog_output(key="drive/fieldSpeeds")
     def chassis_speeds(self) -> ChassisVelocities:
-        return self.fieldSpeeds
+        return self.field_speeds
 
     def arcade_drive_with_speeds(
         self, chassis_speeds: ChassisVelocities, coordinate_mode: CoordinateMode
     ) -> None:
         Logger.record_output("drive/swerve/commandedSpeeds", chassis_speeds)
-        discretized_speeds = chassis_speeds.discretize(kRobotUpdatePeriod)
+        discretized_speeds = chassis_speeds.discretize(ROBOT_UPDATE_PERIOD)
 
         if coordinate_mode is DriveSubsystem.CoordinateMode.RobotRelative:
             robot_chassis_speeds = discretized_speeds
         else:
             robot_chassis_speeds = discretized_speeds.to_robot_relative(
                 RobotState.get_rotation()
-                + Rotation2d(self.get_angular_velocity() * kDriveAngularVelocityCoeff)
+                + Rotation2d(self.get_angular_velocity() * DRIVE_ANGULAR_VELOCITY_COEFF)
             )
 
-        self.fieldSpeeds = robot_chassis_speeds.to_field_relative(
+        self.field_speeds = robot_chassis_speeds.to_field_relative(
             RobotState.get_rotation()
         )
 
-        module_states = kDriveKinematics.to_swerve_module_velocities(
+        module_states = DRIVE_KINEMATICS.to_swerve_module_velocities(
             robot_chassis_speeds
         )
         self.apply_states(module_states)

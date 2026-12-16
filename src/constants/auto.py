@@ -1,33 +1,5 @@
-from wpimath import Translation2d
-from .drive import (
-    kWheelCircumference,
-)
-from .math import kMetersPerInch
+from wpimath.units import inches_to_meters
 
-# Autonomous
-kAutoDriveDistance = -8 * kWheelCircumference
-"""meters"""
-
-kAutoFrontwaysDistance = 24 * kMetersPerInch
-"""meters"""
-
-kAutoSidewaysDistance = 24 * kMetersPerInch
-"""meters"""
-
-kAutoDistanceThreshold = 6 * kMetersPerInch
-"""meters"""
-
-kAutoDriveSpeedFactor = 0.5
-"""dimensionless"""
-
-kAutoWaitDuration = 1
-"""seconds"""
-
-kAutoTargetOffset = Translation2d(2, 0)
-"""[meters, meters]"""
-
-kAutoDistanceTolerance = 0.1
-"""meters"""
-
-kAutoRotationTolerance = 0.1
-"""radians"""
+AUTO_DISTANCE_THRESHOLD = inches_to_meters(6.0)
+AUTO_DISTANCE_TOLERANCE = 0.1
+AUTO_ROTATION_TOLERANCE = 0.1

@@ -3,7 +3,7 @@ from pykit.logger import Logger
 from wpilib import Field2d
 from wpimath import Pose2d, Rotation2d, Transform2d
 
-from constants.sim import kSimDefaultRobotLocation
+from constants.sim import SIM_DEFAULT_ROBOT_LOCATION
 from robotstate import RobotState
 from subsystems.drive.drivesubsystem import DriveSubsystem
 from subsystems.drive.swervemoduleiotalonfx import SwerveModuleIOCTRE
@@ -14,7 +14,7 @@ class SwerveDriveSim:
 
     def __init__(self, drive_subsystem: DriveSubsystem) -> None:
         self.drive_subsystem = drive_subsystem
-        self.pose: Pose2d = kSimDefaultRobotLocation
+        self.pose: Pose2d = SIM_DEFAULT_ROBOT_LOCATION
 
     def reset_pose(self, pose: Pose2d) -> None:
         self.pose = pose
@@ -22,7 +22,8 @@ class SwerveDriveSim:
     def get_pose(self) -> Pose2d:
         return self.pose
 
-    def get_heading(self) -> Rotation2d:
+    @property
+    def heading(self) -> Rotation2d:
         return self.pose.rotation()
 
     def update(self, dt: float) -> None:
@@ -39,7 +40,7 @@ class SimulationManager:
     """Manages robot simulation state outside of `robot.py`."""
 
     def __init__(self, drive: DriveSubsystem) -> None:
-        if not isinstance(drive.frontLeftModule.io, SwerveModuleIOCTRE):
+        if not isinstance(drive.front_left_module.io, SwerveModuleIOCTRE):
             self.active = False
             print("[Sim] WARNING: Not simulating (drive IO is not SwerveModuleIOCTRE)")
             return
@@ -49,8 +50,8 @@ class SimulationManager:
         self.drive_sim = SwerveDriveSim(drive)
         self.field = Field2d()
 
-        RobotState.simResetPoseConsumers.clear()
-        RobotState.simPoseReceiverConsumers.clear()
+        RobotState.sim_reset_pose_consumers.clear()
+        RobotState.sim_pose_receiver_consumers.clear()
         RobotState.register_sim_pose_reset_consumer(self.drive_sim.reset_pose)
         RobotState.register_sim_pose_receiver_consumer(self.drive_sim.get_pose)
 
