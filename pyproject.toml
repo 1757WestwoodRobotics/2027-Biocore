@@ -18,6 +18,7 @@ dependencies = [
     "robotpy-cli>=2027.0.1b2",
     "robotpy-commands-v2>=2027.0.0a8",
     "robotpy-halsim-gui>=2027.0.0a8",
+    "robotpy-halsim-ds-socket>=2027.0.0a8",
     "robotpy-installer>=2027.0.0a9",
     # "robotpy-pathplannerlib>=2027.0.0a1",  # pending 2027 release
     "robotpy-pykit",

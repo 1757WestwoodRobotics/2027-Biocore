@@ -18,6 +18,7 @@ dependencies = [
     { name = "robotpy-apriltag" },
     { name = "robotpy-cli" },
     { name = "robotpy-commands-v2" },
+    { name = "robotpy-halsim-ds-socket" },
     { name = "robotpy-halsim-gui" },
     { name = "robotpy-installer" },
     { name = "robotpy-pykit" },
@@ -34,6 +35,7 @@ requires-dist = [
     { name = "robotpy-apriltag", specifier = ">=2027.0.0a8" },
     { name = "robotpy-cli", specifier = ">=2027.0.1b2" },
     { name = "robotpy-commands-v2", specifier = ">=2027.0.0a8" },
+    { name = "robotpy-halsim-ds-socket", specifier = ">=2027.0.0a8" },
     { name = "robotpy-halsim-gui", specifier = ">=2027.0.0a8" },
     { name = "robotpy-installer", specifier = ">=2027.0.0a9" },
     { name = "robotpy-pykit", directory = "../PyKit" },
@@ -784,6 +786,21 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/76/a8/8536ed7a90ecadb6b51a35550d85b2335bf1d70214b0437d6cfc69cd4be8/robotpy_hal-2027.0.0a8.post1-cp315-cp315-manylinux_2_39_aarch64.whl", hash = "sha256:e7518053be782efc68caa331255e0580a4598ab0b25dc1f03b0688e4ec712626", size = 668319, upload-time = "2026-12-15T21:31:10.804Z" },
     { url = "https://files.pythonhosted.org/packages/94/cf/9c2d6780801b2af1574829e2bc0721acb3f6551923fae469ff9ab5924a0f/robotpy_hal-2027.0.0a8.post1-cp315-cp315-manylinux_2_39_x86_64.whl", hash = "sha256:dbecf51d6f33f6ce9fcd5f558630dd7d64b236b6c894325dd718828af5c6681b", size = 705475, upload-time = "2026-12-15T21:31:12.164Z" },
     { url = "https://files.pythonhosted.org/packages/77/8c/86b381061e5aaaca975fb271b6b4344054d92fac1c93c5f0a5a536da56e5/robotpy_hal-2027.0.0a8.post1-cp315-cp315-win_amd64.whl", hash = "sha256:8a8c097f832f5727770e3c278480a7cae593bcfba254d7e85d2bc266fce2d467", size = 381561, upload-time = "2026-12-15T21:31:13.502Z" },
+]
+
+[[package]]
+name = "robotpy-halsim-ds-socket"
+version = "2027.0.0a8.post1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "robotpy-native-wpihal" },
+    { name = "robotpy-native-wpinet" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/52/9f/fa787113718eb08d218cbddef27289bd6f5804ec90a886890541e21fc21b/robotpy_halsim_ds_socket-2027.0.0a8.post1-py3-none-macosx_13_0_universal2.whl", hash = "sha256:0ea055ced57ea2af8401eb3934a68f9123fc41104262164ebf3411c3fde1b7e1", size = 135562, upload-time = "2026-12-15T21:27:01.275Z" },
+    { url = "https://files.pythonhosted.org/packages/20/42/f4f17c6c9c64aa75e691bd8792cfd52aaab6041013017c8f2173104f0e44/robotpy_halsim_ds_socket-2027.0.0a8.post1-py3-none-manylinux_2_39_aarch64.whl", hash = "sha256:4ff584f9299941dd97b965b080f2d164cdbf6e03e223fc30e1497ba6500357bf", size = 64253, upload-time = "2026-12-15T21:27:02.801Z" },
+    { url = "https://files.pythonhosted.org/packages/af/6c/6fb3ac848840e29cec71660e7340090814a79a0e7790de15d86071d1fa6e/robotpy_halsim_ds_socket-2027.0.0a8.post1-py3-none-manylinux_2_39_x86_64.whl", hash = "sha256:9f1cc203dd7cc07da21361ea1a2774cf8689e126c45537ddfd5821bb4b39d73c", size = 72221, upload-time = "2026-12-15T21:27:03.937Z" },
+    { url = "https://files.pythonhosted.org/packages/5c/70/08e8ed0336eb80a88ff18974b716ea08b52cf0473ae3e041d5c7f8c765f1/robotpy_halsim_ds_socket-2027.0.0a8.post1-py3-none-win_amd64.whl", hash = "sha256:57ad8bd4dfa8620aa5394560d6408754eeb2353c7e31112e5adf13649d63427e", size = 123223, upload-time = "2026-12-15T21:27:05.113Z" },
 ]
 
 [[package]]
