@@ -1,0 +1,26 @@
+name: Simulator Sanity Test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  sim-startup:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      # Note: pyproject.toml currently points robotpy-pykit to local ../PyKit until
+      # robotpy-pykit 2027 is published upstream; pytest replaces pyfrc test in 2027.
+      - name: Simulator Sanity Test
+        run: uv run -- pytest -v

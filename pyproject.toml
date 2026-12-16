@@ -1,0 +1,45 @@
+#
+# Use this configuration file to control development, testing, and RobotPy packages
+#
+[project]
+name = "2027-BioCore"
+version = "0.1.0"
+description = "2027 Swerve & Vision Reference Base"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "black>=25.9.0",
+    "mypy>=1.19.1",
+    "phoenix6>=26.70.0a2",
+    # "photonlibpy>=2027.0.0a2",  # pending 2027 release
+    "pylint>=4.0.2",
+    "pytest>=9.0.0",
+    "robotpy-apriltag>=2027.0.0a8",
+    "robotpy-cli>=2027.0.1b2",
+    "robotpy-commands-v2>=2027.0.0a8",
+    "robotpy-halsim-gui>=2027.0.0a8",
+    "robotpy-installer>=2027.0.0a9",
+    # "robotpy-pathplannerlib>=2027.0.0a1",  # pending 2027 release
+    "robotpy-pykit",
+    # "robotpy-pykit-watch>=2027.0.0a1",  # pending PyKitWatch 2027 release
+    "wpilib>=2027.0.0a8",
+]
+
+[tool.uv]
+prerelease = "allow"
+
+[tool.uv.sources]
+robotpy-pykit = { path = "../PyKit" }
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["src/tests"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_unused_configs = true
+explicit_package_bases = true
+mypy_path = ["src", "../PyKit/src"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_no_return = true

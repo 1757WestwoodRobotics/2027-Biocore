@@ -1,0 +1,32 @@
+name: Checks
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  build:
+    permissions:
+      contents: read
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: ["ubuntu-latest"]
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: psf/black@stable
+        with:
+          options: "--check"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      # Note: pyproject.toml currently points robotpy-pykit to local ../PyKit until
+      # robotpy-pykit 2027 is published upstream.
+      - name: Analyze repo w/ Pylint
+        run: uv run -- pylint $(git ls-files 'src/*.py' 'src/**/*.py')
+      - name: Type check repo w/ Mypy
+        run: uv run -- mypy src
