@@ -1,17 +1,8 @@
 import os
 
-import commands2
-import commands2.cmd as Commands
-import wpilib
 from wpimath import Pose2d
+import wpilib
 from wpiutil import Alert
-
-from pykit.networktables.loggednetworkchooser import LoggedNetworkChooser
-
-try:
-    from pathplannerlib.auto import PathPlannerAuto
-except ImportError:
-    PathPlannerAuto = None
 
 from commands.defensestate import DefenseState
 from commands.drive.absoluterelativedrive import AbsoluteRelativeDrive
@@ -20,7 +11,6 @@ from commands.resetdrive import ResetDrive
 from commands.resetgyro import ResetGyro
 from constants import ROBOT_MODE, RobotMode
 from constants.drive import SWERVE_MODULES
-from constants.field import AUTO_DURATION
 from constants.vision import CAMERAS
 from operatorinterface import OperatorInterface
 from preflight import PreflightChecklist
@@ -35,13 +25,12 @@ from subsystems.vision.visionio import VisionSubsystemIO
 from subsystems.vision.visioniolimelight import VisionSubsystemIOLimelight
 from subsystems.vision.visioniosim import VisionSubsystemIOSim
 from subsystems.vision.visionsubsystem import VisionSubsystem
-from util import fliputil
 from util.alertutil import get_or_create_alert
 from util.logtunablenumber import AutoUpdateGroup, LoggedTunableNumber
 
 
 class RobotContainer:
-    """Declares subsystems, autonomous chooser, alerts, and controller bindings."""
+    """Declares subsystems, alerts, and controller bindings."""
 
     def __init__(self) -> None:
         drive_io: DriveIO
@@ -120,77 +109,11 @@ class RobotContainer:
         )
 
         self.preflight = PreflightChecklist()
-
-        self.nothing_auto = commands2.WaitCommand(AUTO_DURATION)
-        self.chooser: LoggedNetworkChooser[commands2.Command | str] = (
-            LoggedNetworkChooser("Autonomous")
-        )
-        self.auto_names: dict[str, str] = {}
-        self._constructed_autos: dict[str, commands2.Command] = {}
-
-        if PathPlannerAuto is not None:
-            paths_path = os.path.join(
-                wpilib.get_deploy_directory(), "pathplanner", "autos"
-            )
-            if os.path.isdir(paths_path):
-                for file in os.listdir(paths_path):
-                    name, ext = os.path.splitext(file)
-                    if ext.lower() == ".auto":
-                        self.auto_names[name] = name
-                        self.chooser.add(name, name)
-        else:
-            self.chooser.add(
-                "Fallback Drive Forward",
-                Commands.run(
-                    lambda: self.drive.arcade_drive_with_factors(
-                        0.25,
-                        0.0,
-                        0.0,
-                        DriveSubsystem.CoordinateMode.RobotRelative,
-                    ),
-                    self.drive,
-                )
-                .with_timeout(2.0)
-                .finally_do(
-                    lambda _interrupted: self.drive.arcade_drive_with_factors(
-                        0.0,
-                        0.0,
-                        0.0,
-                        DriveSubsystem.CoordinateMode.RobotRelative,
-                    )
-                )
-                .with_name("Fallback Drive Forward"),
-            )
-
-        self.chooser.add_default("Do Nothing Auto", self.nothing_auto)
-        self.chooser.on_change(self._on_auto_change)
+        self.auto_selected = False
 
         self.oi = OperatorInterface()
         self.configure_button_bindings()
         wpilib.DriverStationBackend.silence_joystick_connection_alert(True)
-
-    def _on_auto_change(self, new_auto: commands2.Command | str) -> None:
-        if (
-            PathPlannerAuto is not None
-            and isinstance(new_auto, str)
-            and new_auto in self.auto_names
-        ):
-            auto = self._get_or_build_pathplanner_auto(new_auto)
-            starting_pose = getattr(auto, "_startingPose", None)
-            if starting_pose is not None:
-                RobotState.set_autonomous_starting_location(
-                    fliputil.field_pose(starting_pose)
-                )
-
-    def _get_or_build_pathplanner_auto(self, name: str) -> commands2.Command | None:
-        if name not in self._constructed_autos:
-            try:
-                assert PathPlannerAuto is not None
-                self._constructed_autos[name] = PathPlannerAuto(name)
-            except Exception as exc:  # pylint: disable=broad-exception-caught
-                print(f"[RobotContainer] Skipping auto '{name}': {exc}")
-                return None
-        return self._constructed_autos[name]
 
     def disabled_periodic(self) -> None:
         self.preflight.update()
@@ -240,22 +163,5 @@ class RobotContainer:
         self.driver_disconnected.set(
             not self.oi.driver_controller.get_hid().is_connected()
         )
-        selected = self.chooser.get_selected()
-        self.dead_in_the_water_alert.set(
-            selected is None or selected == self.nothing_auto
-        )
+        self.dead_in_the_water_alert.set(not self.auto_selected)
         self.preflight_alert.set(not self.preflight.is_complete)
-
-    def get_autonomous_command(self) -> commands2.Command:
-        selected = self.chooser.get_selected()
-        if selected is None:
-            return self.nothing_auto
-        if isinstance(selected, commands2.Command):
-            return selected
-        if (
-            PathPlannerAuto is not None
-            and isinstance(selected, str)
-            and selected in self.auto_names
-        ):
-            return self._get_or_build_pathplanner_auto(selected) or self.nothing_auto
-        return self.nothing_auto

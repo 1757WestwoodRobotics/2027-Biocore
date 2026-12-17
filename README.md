@@ -60,7 +60,7 @@ Several upstream FRC Python libraries do not yet have `2027` releases compatible
    - Remove the `../PyKit/src` entry from `[tool.mypy] mypy_path` if no longer needed locally.
 2. **`robotpy-pathplannerlib`:**
    - Uncomment `robotpy-pathplannerlib` in `pyproject.toml` and `src/pyproject.toml`.
-   - Remove the `try/except ImportError` fallbacks and stub classes in `src/constants/trajectory.py`, `src/subsystems/drive/drivesubsystem.py`, `src/robot.py`, and `src/robotcontainer.py`.
+   - Remove the `try/except ImportError` fallbacks and stub classes in `src/constants/trajectory.py`, `src/subsystems/drive/drivesubsystem.py`, `src/robot.py`, and `src/opmodes/auto.py`.
    - Update `src/deploy/pathplanner/` autos/paths for the 2027 robot geometry and any new subsystem `NamedCommands`.
 3. **`photonlibpy` (optional if switching from Limelights to PhotonVision):**
    - Uncomment `photonlibpy` in `pyproject.toml` and `src/pyproject.toml`.

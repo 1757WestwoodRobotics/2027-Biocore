@@ -7,7 +7,7 @@ import commands2
 from commands2.commandscheduler import CommandScheduler
 from phoenix6.signal_logger import SignalLogger
 import phoenix6.unmanaged
-from pykit.loggedrobot import LoggedRobot
+from pykit.loggedopmoderobot import LoggedOpModeRobot
 from pykit.logger import Logger
 from pykit.networktables.nt4publisher import NT4Publisher
 from pykit.wpilog.wpilogreader import WPILOGReader
@@ -20,17 +20,18 @@ except ImportError:
     PathPlannerLogging = None
 
 from constants import ROBOT_MODE, RobotMode
+from opmodes.auto import register_pathplanner_autos
 from robotcontainer import RobotContainer
 from simulation import SimulationManager
 from util import elasticlib, phoenixutil
 
 
-class Orion(LoggedRobot):
-    """Default robot class, launched via `wpilib.RobotBase.main(Orion)`."""
+class Orion(LoggedOpModeRobot):
+    """OpMode-based robot class, launched via `wpilib.RobotBase.main(Orion)`."""
 
     def __init__(self) -> None:
         super().__init__()
-        self.autonomous_command: commands2.Command | None = None
+        self.selected_opmode: wpilib.OpMode | None = None
         phoenix6.unmanaged.set_phoenix_diagnostics_start_time(-1)
         Logger.record_metadata("Robot", type(self).__name__)
 
@@ -66,7 +67,26 @@ class Orion(LoggedRobot):
         )
 
         self._init_scheduler()
+        self._init_opmodes()
         self.sim_manager: SimulationManager | None = None
+
+    def _init_opmodes(self) -> None:
+        register_pathplanner_autos(self)
+        self.publish_opmodes()
+
+        def on_select(_name: str, opmode: wpilib.OpMode) -> None:
+            self.selected_opmode = opmode
+            self.container.auto_selected = bool(
+                getattr(opmode, "counts_as_auto", False)
+            )
+
+        def on_close(_name: str, opmode: wpilib.OpMode) -> None:
+            if self.selected_opmode is opmode:
+                self.selected_opmode = None
+                self.container.auto_selected = False
+
+        self.add_opmode_select_listener(on_select)
+        self.add_opmode_close_listener(on_close)
 
     @staticmethod
     def _record_deploy_metadata() -> None:
@@ -147,32 +167,6 @@ class Orion(LoggedRobot):
     def disabled_periodic(self) -> None:
         """Called periodically when disabled."""
         self.container.disabled_periodic()
-
-    def autonomous_start(self) -> None:
-        """Schedules the autonomous command selected by RobotContainer."""
-        self.autonomous_command = self.container.get_autonomous_command()
-        if self.autonomous_command is not None:
-            CommandScheduler.get_instance().schedule(self.autonomous_command)
-        elasticlib.select_tab("Autonomous")
-
-    def autonomous_periodic(self) -> None:
-        """Called periodically during autonomous."""
-
-    def teleop_start(self) -> None:
-        """Cancels autonomous command when teleop starts."""
-        if self.autonomous_command is not None:
-            self.autonomous_command.cancel()
-        elasticlib.select_tab("Teleoperated")
-
-    def teleop_periodic(self) -> None:
-        """Called periodically in teleop."""
-
-    def utility_start(self) -> None:
-        """Cancels all running commands at the start of utility/test mode."""
-        CommandScheduler.get_instance().cancel_all()
-
-    def utility_periodic(self) -> None:
-        """Called periodically in utility/test mode."""
 
     def simulation_start(self) -> None:
         self.sim_manager = SimulationManager(self.container.drive)

@@ -33,63 +33,80 @@ def test_preflight_checklist_reinstantiation_safe() -> None:
     assert len(first.checks) == len(second.checks)
 
 
+def _select_and_step(bot: object, opmode_id: int, mode: object, enabled: bool) -> None:
+    DriverStationSim.set_opmode(opmode_id)
+    DriverStationSim.set_robot_mode(mode)  # type: ignore[arg-type]
+    DriverStationSim.set_enabled(enabled)
+    DriverStationSim.notify_new_data()
+    Logger.periodic_before_user()
+    bot._loop_func()  # type: ignore[attr-defined]  # pylint: disable=protected-access
+    Logger.periodic_after_user(1000, 100)
+
+
 def test_orion_simulation_lifecycle(tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     hal.initialize()
     Logger.reset()
     CommandScheduler.get_instance().reset_instance()
 
+    from opmodes.auto import (  # pylint: disable=import-outside-toplevel
+        DoNothingOpMode,
+        FallbackDriveForwardOpMode,
+    )
+    from opmodes.teleop import (  # pylint: disable=import-outside-toplevel
+        TeleopOpMode,
+        UtilityOpMode,
+    )
     from robot import Orion  # pylint: disable=import-outside-toplevel
 
     orig_get_time = RobotController.get_time
+    bot: Orion | None = None
     try:
         bot = Orion()
         bot.simulation_start()
         assert bot.sim_manager is not None
         assert bot.sim_manager.active is True
 
-        def step_cycle(periodic_fn) -> None:
-            Logger.periodic_before_user()
-            periodic_fn()
-            bot.robot_periodic()
-            bot.simulation_periodic()
-            Logger.periodic_after_user(1000, 100)
+        options = {opt.name: opt.id for opt in DriverStationSim.get_opmode_options()}
+        assert {"Do Nothing", "Fallback Drive Forward", "Teleop", "Utility"} <= set(
+            options
+        )
+
+        # Selecting Do Nothing keeps the no-auto alert active
+        _select_and_step(bot, options["Do Nothing"], hal.RobotMode.AUTONOMOUS, False)
+        assert isinstance(bot.selected_opmode, DoNothingOpMode)
+        assert bot.container.auto_selected is False
 
         # Select Fallback Drive Forward and verify enabled auto -> teleop cancel stops drive
-        bot.container.chooser.set_default("Fallback Drive Forward")
-        DriverStationSim.set_enabled(False)
-        DriverStationSim.notify_new_data()
-        bot.disabled_start()
-        step_cycle(bot.disabled_periodic)
+        _select_and_step(
+            bot, options["Fallback Drive Forward"], hal.RobotMode.AUTONOMOUS, False
+        )
+        assert isinstance(bot.selected_opmode, FallbackDriveForwardOpMode)
+        assert bot.container.auto_selected is True
+        auto_cmd = bot.selected_opmode.command
 
-        DriverStationSim.set_robot_mode(hal.RobotMode.AUTONOMOUS)
-        DriverStationSim.set_enabled(True)
-        DriverStationSim.notify_new_data()
-        bot.autonomous_start()
-        assert bot.autonomous_command is not None
-        assert bot.autonomous_command.get_name() == "Fallback Drive Forward"
-        assert CommandScheduler.get_instance().is_scheduled(bot.autonomous_command)
-        step_cycle(bot.autonomous_periodic)
+        _select_and_step(
+            bot, options["Fallback Drive Forward"], hal.RobotMode.AUTONOMOUS, True
+        )
+        assert CommandScheduler.get_instance().is_scheduled(auto_cmd)
         assert any(
             abs(s.velocity) > 0.1 for s in bot.container.drive.expected_swerve_states
         )
 
-        DriverStationSim.set_robot_mode(hal.RobotMode.TELEOPERATED)
-        DriverStationSim.notify_new_data()
-        bot.teleop_start()
-        assert not CommandScheduler.get_instance().is_scheduled(bot.autonomous_command)
+        _select_and_step(bot, options["Teleop"], hal.RobotMode.TELEOPERATED, True)
+        assert isinstance(bot.selected_opmode, TeleopOpMode)
+        assert not CommandScheduler.get_instance().is_scheduled(auto_cmd)
         assert all(
             abs(s.velocity) < 1e-6 for s in bot.container.drive.expected_swerve_states
         )
-        step_cycle(bot.teleop_periodic)
 
-        DriverStationSim.set_robot_mode(hal.RobotMode.UTILITY)
-        DriverStationSim.notify_new_data()
-        bot.utility_start()
-        step_cycle(bot.utility_periodic)
+        _select_and_step(bot, options["Utility"], hal.RobotMode.UTILITY, True)
+        assert isinstance(bot.selected_opmode, UtilityOpMode)
     finally:
         DriverStationSim.set_enabled(False)
         DriverStationSim.notify_new_data()
+        if bot is not None:
+            bot.end_competition()
         Logger.end()
         Logger.reset()
 
