@@ -42,13 +42,13 @@ class DPadButton(Trigger):
     """Trigger fired by a controller POV D-pad direction."""
 
     class DPad(Enum):
-        UP = POVDirection.UP.value
-        DOWN = POVDirection.DOWN.value
-        LEFT = POVDirection.LEFT.value
-        RIGHT = POVDirection.RIGHT.value
+        UP = (POVDirection.UP, POVDirection.UP_LEFT, POVDirection.UP_RIGHT)
+        DOWN = (POVDirection.DOWN, POVDirection.DOWN_LEFT, POVDirection.DOWN_RIGHT)
+        LEFT = (POVDirection.LEFT, POVDirection.UP_LEFT, POVDirection.DOWN_LEFT)
+        RIGHT = (POVDirection.RIGHT, POVDirection.UP_RIGHT, POVDirection.DOWN_RIGHT)
 
         def matches(self, direction: POVDirection) -> bool:
-            return bool(direction.value & self.value)
+            return direction in self.value
 
     def __init__(self, controller: Any, pov_number: int, button: DPad) -> None:
         super().__init__(lambda: button.matches(controller.get_pov(pov_number)))

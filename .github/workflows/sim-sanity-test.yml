@@ -20,7 +20,6 @@ jobs:
         uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python-version }}
-      # Note: pyproject.toml currently points robotpy-pykit to local ../PyKit until
-      # robotpy-pykit 2027 is published upstream; pytest replaces pyfrc test in 2027.
+      # RobotPy 2027.1.0b1+ uses pytest directly (pyfrc still pins robotpy-cli~=2024.0).
       - name: Simulator Sanity Test
         run: uv run -- pytest -v

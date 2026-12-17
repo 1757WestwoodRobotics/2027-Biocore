@@ -14,23 +14,20 @@ dependencies = [
     # "photonlibpy>=2027.0.0a2",  # pending 2027 release
     "pylint>=4.0.2",
     "pytest>=9.0.0",
-    "robotpy-apriltag>=2027.0.0a8",
+    "robotpy-apriltag>=2027.1.0b1",
     "robotpy-cli>=2027.0.1b2",
-    "robotpy-commands-v2>=2027.0.0a8",
-    "robotpy-halsim-gui>=2027.0.0a8",
-    "robotpy-halsim-ds-socket>=2027.0.0a8",
-    "robotpy-installer>=2027.0.0a9",
+    "robotpy-commands-v2>=2027.1.0b1",
+    "robotpy-halsim-gui>=2027.1.0b1",
+    "robotpy-halsim-ds-socket>=2027.1.0b1",
+    "robotpy-installer>=2027.1.0b1",
     # "robotpy-pathplannerlib>=2027.0.0a1",  # pending 2027 release
-    "robotpy-pykit",
+    "robotpy-pykit>=2027.0.0b1",
     # "robotpy-pykit-watch>=2027.0.0a1",  # pending PyKitWatch 2027 release
-    "wpilib>=2027.0.0a8",
+    "wpilib>=2027.1.0b1",
 ]
 
 [tool.uv]
 prerelease = "allow"
-
-[tool.uv.sources]
-robotpy-pykit = { path = "../PyKit" }
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -40,7 +37,7 @@ testpaths = ["src/tests"]
 python_version = "3.12"
 warn_unused_configs = true
 explicit_package_bases = true
-mypy_path = ["src", "../PyKit/src"]
+mypy_path = ["src"]
 ignore_missing_imports = true
 warn_unused_ignores = true
 warn_no_return = true

@@ -24,8 +24,7 @@ jobs:
         uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python-version }}
-      # Note: pyproject.toml currently points robotpy-pykit to local ../PyKit until
-      # robotpy-pykit 2027 is published upstream.
+      # RobotPy 2027.1.0b1+ uses uv sync against PyPI prereleases (robotpy-pykit>=2027.0.0b1).
       - name: Analyze repo w/ Pylint
         run: uv run -- pylint $(git ls-files 'src/*.py' 'src/**/*.py')
       - name: Type check repo w/ Mypy
