@@ -1,6 +1,6 @@
 # 2027-BioCore
 
-Team 1757 generic swerve drivetrain + fixed-camera vision reference base targeting WPILib `2027.0.0a8+`, SystemCore, and PyKit 2027.
+Team 1757 generic swerve drivetrain + fixed-camera vision reference base targeting WPILib `2027.1.0b1`, SystemCore, and PyKit 2027.
 
 [Chief Delphi](https://www.chiefdelphi.com/t/frc-1757-wolverines-2022-2023-build-thread/416564) | [The Blue Alliance](https://www.thebluealliance.com/team/1757) | [Website](https://whsrobotics.org)
 
@@ -10,7 +10,7 @@ Team 1757 generic swerve drivetrain + fixed-camera vision reference base targeti
 
 - Requires **Python 3.12+** (required by `wpilib 2027.0.0a8+`).
 - Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
-- Sync dependencies (currently references local `../PyKit` alongside this repo):
+- Sync dependencies:
 
 ```sh
 uv sync
@@ -53,11 +53,8 @@ uv run -- pytest -v
 
 ## Pending 2027 Library Migrations
 
-Several upstream FRC Python libraries do not yet have `2027` releases compatible with `wpilib 2027.0.0a8`. Once full 2027 releases ship, complete the following migrations:
+Several upstream FRC Python libraries do not yet have `2027` releases compatible with `wpilib 2027.1.0b1`. Once full 2027 releases ship, complete the following migrations:
 
-1. **`robotpy-pykit` (PyPI release):**
-   - In `pyproject.toml`, remove `[tool.uv.sources]` (`robotpy-pykit = { path = "../PyKit", editable = true }`) and pin the published 2027 `robotpy-pykit` version in both `pyproject.toml` and `src/pyproject.toml`.
-   - Remove the `../PyKit/src` entry from `[tool.mypy] mypy_path` if no longer needed locally.
 2. **`robotpy-pathplannerlib`:**
    - Uncomment `robotpy-pathplannerlib` in `pyproject.toml` and `src/pyproject.toml`.
    - Remove the `try/except ImportError` fallbacks and stub classes in `src/constants/trajectory.py`, `src/subsystems/drive/drivesubsystem.py`, `src/robot.py`, and `src/opmodes/auto.py`.
