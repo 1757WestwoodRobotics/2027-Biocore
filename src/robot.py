@@ -23,7 +23,7 @@ from constants import ROBOT_MODE, RobotMode
 from opmodes.auto import register_pathplanner_autos
 from robotcontainer import RobotContainer
 from simulation import SimulationManager
-from util import elasticlib, phoenixutil
+from util import elasticlib, logtracer, phoenixutil
 
 
 class Orion(LoggedOpModeRobot):
@@ -136,30 +136,13 @@ class Orion(LoggedOpModeRobot):
         elasticlib.select_tab("PREFLIGHT")
 
     def robot_periodic(self) -> None:
-        periodic_start = wpilib.RobotController.get_time()
-        phoenixutil.update_signals()
-        phoenix_update = wpilib.RobotController.get_time()
-        self.container.robot_periodic()
-        robot_periodic = wpilib.RobotController.get_time()
-        CommandScheduler.get_instance().run()
-        scheduler_update = wpilib.RobotController.get_time()
-
-        Logger.record_output(
-            "Timing/RobotPeriodic/PhoenixUpdateMS",
-            (phoenix_update - periodic_start) / 1_000_000.0,
-        )
-        Logger.record_output(
-            "Timing/RobotPeriodic/ContainerUpdateMS",
-            (robot_periodic - phoenix_update) / 1_000_000.0,
-        )
-        Logger.record_output(
-            "Timing/RobotPeriodic/SchedulerUpdateMS",
-            (scheduler_update - robot_periodic) / 1_000_000.0,
-        )
-        Logger.record_output(
-            "Timing/RobotPeriodic/TotalMS",
-            (scheduler_update - periodic_start) / 1_000_000.0,
-        )
+        with logtracer.trace("RobotPeriodic"):
+            with logtracer.trace("PhoenixUpdate"):
+                phoenixutil.update_signals()
+            with logtracer.trace("ContainerUpdate"):
+                self.container.robot_periodic()
+            with logtracer.trace("SchedulerUpdate"):
+                CommandScheduler.get_instance().run()
 
     def disabled_start(self) -> None:
         """Called once each time the robot enters Disabled mode."""
