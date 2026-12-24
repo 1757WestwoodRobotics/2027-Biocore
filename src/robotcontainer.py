@@ -26,7 +26,6 @@ from subsystems.vision.visioniolimelight import VisionSubsystemIOLimelight
 from subsystems.vision.visioniosim import VisionSubsystemIOSim
 from subsystems.vision.visionsubsystem import VisionSubsystem
 from util.alertutil import get_or_create_alert
-from util.logtunablenumber import AutoUpdateGroup, LoggedTunableNumber
 
 
 class RobotContainer:
@@ -126,8 +125,6 @@ class RobotContainer:
             self.drive.get_field_relative_speeds(),
             self.drive.get_module_positions(),
         )
-        LoggedTunableNumber.update_all()
-        AutoUpdateGroup.update_all()
         self.update_alerts()
 
     def configure_button_bindings(self) -> None:

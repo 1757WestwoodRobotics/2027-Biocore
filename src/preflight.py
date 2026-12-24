@@ -1,4 +1,4 @@
-from pykit.networktables.loggednetworkboolean import LoggedNetworkBoolean
+import tunables
 from wpiutil import Alert
 
 from util.alertutil import get_or_create_alert
@@ -22,7 +22,9 @@ class PreflightCheck:
     def __init__(self, name: str, key: str, expected: bool) -> None:
         self.name = name
         self._key = key
-        self._value = LoggedNetworkBoolean(key, not expected)
+        self._value = tunables.add_boolean(
+            key, not expected
+        )  # Default to failed state until operator marks it
         self._expected = expected
         self.alert = get_or_create_alert(
             "preflight", key, f"Check Failed: {name}", Alert.Level.HIGH

@@ -12,7 +12,6 @@ from constants.drive import (
 from constants.field import FIELD_LENGTH
 from constants.vision import APRILTAG_FIELD_LAYOUT, CAMERAS
 from util.fliputil import field_pose
-from util.logtunablenumber import LoggedTunableNumber
 
 
 def test_corner_camera_transforms() -> None:
@@ -42,7 +41,3 @@ def test_apriltag_layout_and_fliputil() -> None:
     assert APRILTAG_FIELD_LAYOUT.get_field_length() == pytest.approx(FIELD_LENGTH)
     flipped = field_pose(Pose2d(1.0, 2.0, 0.0))
     assert isinstance(flipped, Pose2d)
-
-
-def test_tunable_number_default() -> None:
-    assert LoggedTunableNumber("test/k", 2.5).get() == 2.5
