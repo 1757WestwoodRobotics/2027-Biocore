@@ -22,7 +22,7 @@ dependencies = [
     "robotpy-installer>=2027.1.0b1",
     # "robotpy-pathplannerlib>=2027.0.0a1",  # pending 2027 release
     "robotpy-pykit>=2027.0.0b1",
-    # "robotpy-pykit-watch>=2027.0.0a1",  # pending PyKitWatch 2027 release
+    "robotpy-pykit-watch>=2027.0.0a1",
     "wpilib>=2027.1.0b1",
 ]
 
