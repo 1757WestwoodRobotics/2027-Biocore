@@ -63,3 +63,4 @@ class SimulationManager:
         sim_pose = self.drive_sim.get_pose()
         self.field.set_robot_pose(sim_pose)
         Logger.record_output("Sim/RobotPose", sim_pose)
+        Logger.record_output("Sim/Field2d", self.field)
