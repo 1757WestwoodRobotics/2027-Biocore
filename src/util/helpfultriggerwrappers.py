@@ -1,10 +1,8 @@
-from collections.abc import Callable
 from enum import Enum
 from math import copysign
 from typing import Any
 
 from commands2.button import Trigger
-from pykit.networktables.loggednetworkboolean import LoggedNetworkBoolean
 from wpilib import POVDirection
 
 from util.controltype import AnalogInput
@@ -16,26 +14,6 @@ class AxisButton(Trigger):
 
     def __init__(self, axis: AnalogInput, threshold: float = 0.5) -> None:
         super().__init__(lambda: axis() > threshold)
-
-
-class NetworkTableButton(Trigger):
-    """Trigger backed by a `LoggedNetworkBoolean` NetworkTables key."""
-
-    def __init__(self, key: str) -> None:
-        self.log_bool = LoggedNetworkBoolean(key, False)
-        self.log_bool.value = False
-        super().__init__(lambda: self.log_bool.value)
-
-
-class ModifiableJoystickButton(Trigger):
-    """Trigger reading a dynamic `(joystick, button)` pair."""
-
-    def __init__(self, call: Callable[[], tuple[Any, int]]) -> None:
-        def is_pressed() -> bool:
-            joystick, button = call()
-            return bool(joystick.get_raw_button(button))
-
-        super().__init__(is_pressed)
 
 
 class DPadButton(Trigger):
@@ -64,10 +42,6 @@ def invert(input_fn: AnalogInput) -> AnalogInput:
 
 def sign_square(input_fn: AnalogInput) -> AnalogInput:
     return lambda: copysign((val := input_fn()) * val, val)
-
-
-def cubic(input_fn: AnalogInput) -> AnalogInput:
-    return lambda: (val := input_fn()) ** 3
 
 
 def constant_mul(input_fn: AnalogInput, val: float) -> AnalogInput:
