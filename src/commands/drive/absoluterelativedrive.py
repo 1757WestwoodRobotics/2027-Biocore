@@ -2,6 +2,7 @@ from collections.abc import Callable
 from math import atan2, pi
 
 from commands2 import Command
+import tunables
 from wpilib import Alliance, MatchState
 from wpimath import PIDController
 
@@ -30,6 +31,7 @@ class AbsoluteRelativeDrive(Command):
             ROTATION_P_GAIN, ROTATION_I_GAIN, ROTATION_D_GAIN
         )
         self.rotation_pid.enable_continuous_input(-pi, pi)
+        tunables.publish("AbsoluteRelativeDrive/rotation_pid", self.rotation_pid)
         self.rotation_y = rotation_y
         self.rotation_x = rotation_x
         self.add_requirements(self.drive)

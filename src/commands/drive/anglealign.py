@@ -2,6 +2,7 @@ from collections.abc import Callable
 from math import pi
 
 from commands2 import Command
+import tunables
 from wpilib import Alliance, MatchState
 from wpimath import PIDController, Rotation2d
 
@@ -27,6 +28,7 @@ class AngleAlignDrive(Command):
             ROTATION_P_GAIN, ROTATION_I_GAIN, ROTATION_D_GAIN
         )
         self.rotation_pid.enable_continuous_input(-pi, pi)
+        tunables.publish("AngleAlignDrive/rotation_pid", self.rotation_pid)
         self.target_rotation = Rotation2d()
         self.add_requirements(self.drive)
         self.set_name(type(self).__name__)
