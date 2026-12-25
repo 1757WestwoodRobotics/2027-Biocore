@@ -98,6 +98,7 @@ class VisionSubsystemIOSim(VisionSubsystemIO):
 @dataclass
 class SimCamera:
     """Pinhole FOV check helper for simulated AprilTag cameras."""
+
     name: str
     location: Transform3d
     horiz_fov: float

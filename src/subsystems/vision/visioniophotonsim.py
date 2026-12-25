@@ -15,7 +15,8 @@ except ImportError:
     SimCameraProperties = None
     VisionSystemSim = None
 
-from constants.vision import APRILTAG_FIELD_LAYOUT
+from constants.field import FIELD
+from constants.vision import FIELD_TAGS
 from subsystems.vision.visionio import VisionSubsystemIO
 from subsystems.vision.visioniophoton import VisionSubsystemIOPhotonVision
 from util.convenientmath import pose3d_from_2d
@@ -43,12 +44,10 @@ class VisionSubsystemIOPhotonSim(VisionSubsystemIOPhotonVision):
 
         if VisionSubsystemIOPhotonSim.vision_sim is None:
             VisionSubsystemIOPhotonSim.vision_sim = VisionSystemSim("main")
-            VisionSubsystemIOPhotonSim.vision_sim.addAprilTags(APRILTAG_FIELD_LAYOUT)
+            VisionSubsystemIOPhotonSim.vision_sim.addAprilTags(FIELD_TAGS)
 
         camera_properties = SimCameraProperties.OV9281_1920_1080()
-        self.camera_sim = PhotonCameraSim(
-            self.camera, camera_properties, APRILTAG_FIELD_LAYOUT
-        )
+        self.camera_sim = PhotonCameraSim(self.camera, camera_properties, FIELD)
         VisionSubsystemIOPhotonSim.vision_sim.addCamera(
             self.camera_sim, robot_to_camera
         )

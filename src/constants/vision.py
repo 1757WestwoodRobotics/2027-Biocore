@@ -1,16 +1,8 @@
 from dataclasses import dataclass
 from math import inf, radians
-from os import path
 
 from wpimath import Pose3d, Rotation3d, Transform3d, Translation2d
 from wpimath.units import inches_to_meters
-
-try:
-    import robotpy_apriltag
-
-    AprilTagFieldLayout = getattr(robotpy_apriltag, "AprilTagFieldLayout", None)
-except ImportError:
-    AprilTagFieldLayout = None
 
 from .drive import (
     BACK_LEFT_WHEEL_POSITION,
@@ -18,7 +10,7 @@ from .drive import (
     FRONT_LEFT_WHEEL_POSITION,
     FRONT_RIGHT_WHEEL_POSITION,
 )
-from .field import FIELD_LENGTH, FIELD_WIDTH
+from .field import FIELD
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,27 +64,6 @@ XY_STD_DEV_COEFF = 0.02  # meters
 THETA_STD_DEV_COEFF = inf  # radians
 
 
-class _AprilTagFieldLayoutDict:
-    """
-    Lightweight field layout backed by `APRILTAG_POSITIONS`
-    until 2027 AprilTagFieldLayout ships.
-
-    oopsies
-    """
-
-    def __init__(self, tags: dict[int, Pose3d]) -> None:
-        self._tags = tags
-
-    def get_tag_pose(self, tag_id: int) -> Pose3d | None:
-        return self._tags.get(tag_id)
-
-    def get_field_length(self) -> float:
-        return FIELD_LENGTH
-
-    def get_field_width(self) -> float:
-        return FIELD_WIDTH
-
-
 def _tag_pose(
     x_in: float, y_in: float, z_in: float, pitch_deg: float, yaw_deg: float
 ) -> Pose3d:
@@ -129,16 +100,4 @@ APRILTAG_POSITIONS: dict[int, Pose3d] = {
     22: _tag_pose(193.10, 130.17, 12.13, 0.0, 300.0),
 }
 
-APRILTAG_FIELD_LAYOUT = (
-    AprilTagFieldLayout(
-        path.join(
-            path.dirname(__file__),
-            "..",
-            "deploy",
-            "apriltags",
-            "2026-rebuilt-andymark.json",
-        )
-    )
-    if AprilTagFieldLayout is not None
-    else _AprilTagFieldLayoutDict(APRILTAG_POSITIONS)
-)
+FIELD_TAGS = FIELD.get_tags()

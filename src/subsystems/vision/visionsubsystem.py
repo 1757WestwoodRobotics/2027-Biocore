@@ -4,8 +4,8 @@ from commands2 import Subsystem
 from pykit.logger import Logger
 from wpimath import Pose3d
 
+from constants.field import FIELD, FIELD_LENGTH, FIELD_WIDTH
 from constants.vision import (
-    APRILTAG_FIELD_LAYOUT,
     MAX_VISION_AMBIGUITY,
     MAX_VISION_Z_ERROR,
     THETA_STD_DEV_COEFF,
@@ -36,10 +36,10 @@ class VisionSubsystem(Subsystem):
         self._tag_pose_cache: dict[int, Pose3d] = {
             tag_id: pose
             for tag_id in range(1, _MAX_TAG_ID + 1)
-            if (pose := APRILTAG_FIELD_LAYOUT.get_tag_pose(tag_id)) is not None
+            if (pose := FIELD.get_tag_pose(tag_id)) is not None
         }
-        self._field_length = APRILTAG_FIELD_LAYOUT.get_field_length()
-        self._field_width = APRILTAG_FIELD_LAYOUT.get_field_width()
+        self._field_length = FIELD_LENGTH
+        self._field_width = FIELD_WIDTH
 
     # pylint:disable-next=too-many-locals
     def periodic(self) -> None:

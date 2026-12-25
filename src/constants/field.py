@@ -1,5 +1,6 @@
-from wpimath.units import feet_to_meters, inches_to_meters
+from robotpy_fields import FieldId, get_field
 
-FIELD_LENGTH = feet_to_meters(54) + inches_to_meters(3.2)
-FIELD_WIDTH = feet_to_meters(26) + inches_to_meters(5.7)
+FIELD = get_field(FieldId.FRC_2026_REBUILT_ANDY_MARK)
+FIELD_LENGTH = FIELD.get_length()
+FIELD_WIDTH = FIELD.get_width()
 AUTO_DURATION = 20

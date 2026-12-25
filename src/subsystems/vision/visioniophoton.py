@@ -6,7 +6,7 @@ try:
 except ImportError:
     PhotonCamera = None
 
-from constants.vision import APRILTAG_FIELD_LAYOUT
+from constants.field import FIELD
 from subsystems.vision.visionio import (
     ObservationType,
     VisionSubsystemIO,
@@ -27,9 +27,7 @@ class VisionSubsystemIOPhotonVision(VisionSubsystemIO):
         self.name = name
 
         self._tag_pose_cache: dict[int, Pose3d] = {
-            i: pose
-            for i in range(1, 33)
-            if (pose := APRILTAG_FIELD_LAYOUT.get_tag_pose(i)) is not None
+            i: pose for i in range(1, 33) if (pose := FIELD.get_tag_pose(i)) is not None
         }
 
     def update_camera_position(self, transform: Transform3d) -> None:
