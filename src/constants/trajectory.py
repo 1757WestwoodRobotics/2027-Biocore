@@ -5,12 +5,14 @@ try:
     from pathplannerlib.path import PathConstraints
 except ImportError:
 
+    # pylint: disable=invalid-name
     @dataclass(frozen=True, slots=True)
     class PIDConstants:  # type: ignore[no-redef]
         kP: float
         kI: float = 0.0
         kD: float = 0.0
 
+    # pylint: disable=invalid-name
     @dataclass(frozen=True, slots=True)
     class PathConstraints:  # type: ignore[no-redef]
         maxVelocityMps: float

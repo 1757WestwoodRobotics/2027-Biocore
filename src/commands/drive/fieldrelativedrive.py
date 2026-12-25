@@ -31,5 +31,5 @@ class FieldRelativeDrive(Command):
             sign * self.forward(),
             sign * self.sideways(),
             self.rotation() * Preferences.get_float("Robot Relative Sensitivity", 0.4),
-            DriveSubsystem.CoordinateMode.FieldRelative,
+            DriveSubsystem.CoordinateMode.FIELD_RELATIVE,
         )

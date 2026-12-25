@@ -57,7 +57,7 @@ def test_defense_state_and_apply_states() -> None:
     )
     drive.defense_state()
     drive.arcade_drive_with_factors(
-        0.5, 0.5, 0.0, DriveSubsystem.CoordinateMode.FieldRelative
+        0.5, 0.5, 0.0, DriveSubsystem.CoordinateMode.FIELD_RELATIVE
     )
     drive.periodic()
     # Differential left/right wheel velocities produce non-zero yaw rate in simulation

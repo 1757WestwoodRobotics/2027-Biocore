@@ -73,7 +73,12 @@ THETA_STD_DEV_COEFF = inf  # radians
 
 
 class _AprilTagFieldLayoutDict:
-    """Lightweight field layout backed by `APRILTAG_POSITIONS` until 2027 AprilTagFieldLayout ships."""
+    """
+    Lightweight field layout backed by `APRILTAG_POSITIONS`
+    until 2027 AprilTagFieldLayout ships.
+
+    oopsies
+    """
 
     def __init__(self, tags: dict[int, Pose3d]) -> None:
         self._tags = tags

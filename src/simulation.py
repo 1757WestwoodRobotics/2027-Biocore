@@ -64,3 +64,11 @@ class SimulationManager:
         self.field.set_robot_pose(sim_pose)
         Logger.record_output("Sim/RobotPose", sim_pose)
         Logger.record_output("Sim/Field2d", self.field)
+
+    def reset_pose(self, pose: Pose2d | None) -> None:
+        if not self.active:
+            return
+        if pose is None:
+            pose = SIM_DEFAULT_ROBOT_LOCATION
+        self.drive_sim.reset_pose(pose)
+        self.field.set_robot_pose(pose)

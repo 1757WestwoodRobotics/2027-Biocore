@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from dataclasses import dataclass
 from math import hypot, sin
 
 from wpilib import RobotController, Timer
@@ -94,23 +95,14 @@ class VisionSubsystemIOSim(VisionSubsystemIO):
         self.camera.location = transform
 
 
+@dataclass
 class SimCamera:
     """Pinhole FOV check helper for simulated AprilTag cameras."""
-
-    # pylint:disable-next=too-many-arguments, too-many-positional-arguments
-    def __init__(
-        self,
-        name: str,
-        location: Transform3d,
-        horiz_fov: float,
-        vert_fov: float,
-        key: str,
-    ) -> None:
-        self.name = name
-        self.location = location
-        self.horiz_fov = horiz_fov
-        self.vert_fov = vert_fov
-        self.key = key
+    name: str
+    location: Transform3d
+    horiz_fov: float
+    vert_fov: float
+    key: str
 
     def can_see_target(self, bot_pose: Pose3d, target_pose: Pose3d) -> bool:
         camera_pose = bot_pose + self.location
@@ -122,6 +114,7 @@ class SimCamera:
         )
 
 
+@dataclass
 class CameraTargetRelation:
     """Geometric angles and distances between camera and target poses."""
 
@@ -154,7 +147,11 @@ class RNG:
     """Deterministic sine-based noise generator for simulated vision."""
 
     def __init__(self, std_dev: float) -> None:
-        self.std_dev = std_dev
+        self._std_dev = std_dev
 
     def get_normal_random(self) -> float:
-        return sin(1_000_000 * Timer.get_timestamp()) * self.std_dev
+        return sin(1_000_000 * Timer.get_timestamp()) * self._std_dev
+
+    @property
+    def std_dev(self) -> float:
+        return self._std_dev

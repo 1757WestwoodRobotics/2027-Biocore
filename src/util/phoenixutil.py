@@ -28,7 +28,8 @@ def try_until_ok(
             return
     elapsed_ms = (time.monotonic() - start) * 1000
     print(
-        f"[CAN Config] WARNING: {label}: FAILED all {attempts} attempts ({elapsed_ms:.0f}ms) - last status: {last_code}"
+        f"[CAN Config] WARNING: {label}: FAILED all {attempts} attempts ({elapsed_ms:.0f}ms) "
+        + "- last status: {last_code}"
     )
 
 

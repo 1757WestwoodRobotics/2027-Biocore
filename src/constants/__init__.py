@@ -28,5 +28,3 @@ class RobotMode(Enum):
 
 _SIM_MODE = RobotMode.REPLAY if os.environ.get("LOG_PATH") else RobotMode.SIMULATION
 ROBOT_MODE = RobotMode.REAL if RobotBase.is_real() else _SIM_MODE
-
-TUNING_MODE = False

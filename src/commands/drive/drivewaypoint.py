@@ -124,7 +124,7 @@ class DriveWaypoint(Command):
         )
         Logger.record_output("waypoint/output", absolute_output)
         self.drive.arcade_drive_with_speeds(
-            absolute_output, DriveSubsystem.CoordinateMode.FieldRelative
+            absolute_output, DriveSubsystem.CoordinateMode.FIELD_RELATIVE
         )
 
     @autolog_output("waypoint/atPosition")

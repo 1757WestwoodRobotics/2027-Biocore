@@ -50,5 +50,5 @@ class AngleAlignDrive(Command):
             sign * self.forward(),
             sign * self.sideways(),
             self.rotation(),
-            DriveSubsystem.CoordinateMode.FieldRelative,
+            DriveSubsystem.CoordinateMode.FIELD_RELATIVE,
         )

@@ -53,8 +53,8 @@ class DriveSubsystem(Subsystem):
     """Holonomic 4-corner swerve drivetrain subsystem."""
 
     class CoordinateMode(Enum):
-        RobotRelative = auto()
-        FieldRelative = auto()
+        ROBOT_RELATIVE = auto()
+        FIELD_RELATIVE = auto()
 
     def __init__(
         self,
@@ -271,7 +271,7 @@ class DriveSubsystem(Subsystem):
         self, chassis_speeds: ChassisVelocities, _feed_forward: object
     ) -> None:
         self.arcade_drive_with_speeds(
-            chassis_speeds, DriveSubsystem.CoordinateMode.RobotRelative
+            chassis_speeds, DriveSubsystem.CoordinateMode.ROBOT_RELATIVE
         )
 
     @autolog_output(key="drive/fieldSpeeds")
@@ -284,7 +284,7 @@ class DriveSubsystem(Subsystem):
         Logger.record_output("drive/swerve/commandedSpeeds", chassis_speeds)
         discretized_speeds = chassis_speeds.discretize(ROBOT_UPDATE_PERIOD)
 
-        if coordinate_mode is DriveSubsystem.CoordinateMode.RobotRelative:
+        if coordinate_mode is DriveSubsystem.CoordinateMode.ROBOT_RELATIVE:
             robot_chassis_speeds = discretized_speeds
         else:
             robot_chassis_speeds = discretized_speeds.to_robot_relative(

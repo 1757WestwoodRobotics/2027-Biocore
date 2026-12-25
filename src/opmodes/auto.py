@@ -52,7 +52,7 @@ class FallbackDriveForwardOpMode(CommandOpMode):
                     0.25,
                     0.0,
                     0.0,
-                    DriveSubsystem.CoordinateMode.RobotRelative,
+                    DriveSubsystem.CoordinateMode.ROBOT_RELATIVE,
                 ),
                 drive,
             )
@@ -62,7 +62,7 @@ class FallbackDriveForwardOpMode(CommandOpMode):
                     0.0,
                     0.0,
                     0.0,
-                    DriveSubsystem.CoordinateMode.RobotRelative,
+                    DriveSubsystem.CoordinateMode.ROBOT_RELATIVE,
                 )
             )
             .with_name("Fallback Drive Forward")

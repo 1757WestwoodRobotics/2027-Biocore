@@ -3,6 +3,7 @@ from math import pi
 from wpilib import Alliance, MatchState
 from wpimath import Pose2d, Rotation2d, Translation2d
 
+
 def should_flip() -> bool:
     """Return True if field geometry should be mirrored for the Red alliance."""
     return MatchState.get_alliance() == Alliance.RED

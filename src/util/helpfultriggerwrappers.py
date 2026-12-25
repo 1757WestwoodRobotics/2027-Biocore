@@ -6,7 +6,7 @@ from commands2.button import Trigger
 from wpilib import POVDirection
 
 from util.controltype import AnalogInput
-from util.convenientmath import map_range as _map_range, number
+from util.convenientmath import map_range as _map_range, Number
 
 
 class AxisButton(Trigger):
@@ -28,8 +28,8 @@ class DPadButton(Trigger):
         def matches(self, direction: POVDirection) -> bool:
             return direction in self.value
 
-    def __init__(self, controller: Any, pov_number: int, button: DPad) -> None:
-        super().__init__(lambda: button.matches(controller.get_pov(pov_number)))
+    def __init__(self, controller: Any, pov_Number: int, button: DPad) -> None:
+        super().__init__(lambda: button.matches(controller.get_pov(pov_Number)))
 
 
 def deadband(input_fn: AnalogInput, band: float) -> AnalogInput:
@@ -50,10 +50,10 @@ def constant_mul(input_fn: AnalogInput, val: float) -> AnalogInput:
 
 def map_range(
     input_fn: AnalogInput,
-    input_min: number,
-    input_max: number,
-    output_min: number,
-    output_max: number,
+    input_min: Number,
+    input_max: Number,
+    output_min: Number,
+    output_max: Number,
 ) -> AnalogInput:
     return lambda: _map_range(input_fn(), input_min, input_max, output_min, output_max)
 

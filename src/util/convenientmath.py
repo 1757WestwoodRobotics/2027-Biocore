@@ -10,10 +10,10 @@ from wpimath import (
     Translation2d,
 )
 
-number = float | int
+Number = float | int
 
 
-def deadband(input_value: number, band: number) -> number:
+def deadband(input_value: Number, band: Number) -> Number:
     return 0 if abs(input_value) <= band else input_value
 
 
@@ -62,12 +62,12 @@ def rotate_around_point(
 
 
 def map_range(
-    value: number,
-    input_min: number,
-    input_max: number,
-    output_min: number,
-    output_max: number,
-) -> number:
+    value: Number,
+    input_min: Number,
+    input_max: Number,
+    output_min: Number,
+    output_max: Number,
+) -> Number:
     return (value - input_min) * (output_max - output_min) / (
         input_max - input_min
     ) + output_min

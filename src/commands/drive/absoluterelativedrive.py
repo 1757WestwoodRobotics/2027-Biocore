@@ -62,5 +62,5 @@ class AbsoluteRelativeDrive(Command):
             sign * vx,
             sign * vy,
             rotation,
-            DriveSubsystem.CoordinateMode.FieldRelative,
+            DriveSubsystem.CoordinateMode.FIELD_RELATIVE,
         )
