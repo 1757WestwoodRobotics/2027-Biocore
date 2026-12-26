@@ -53,7 +53,3 @@ class PreflightChecklist:
     @property
     def is_complete(self) -> bool:
         return all(check.passed for check in self.checks)
-
-    @property
-    def missing(self) -> list[str]:
-        return [check.name for check in self.checks if not check.passed]

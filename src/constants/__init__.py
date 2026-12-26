@@ -8,14 +8,11 @@ Axes Convention (right-hand rule):
 from enum import Enum
 import os
 
-from phoenix6 import CANBus
-from wpilib import CANPort, RobotBase
+from wpilib import RobotBase
 
 ROBOT_UPDATE_PERIOD = 1 / 50
 ROBOT_UPDATE_FREQUENCY = 1 / ROBOT_UPDATE_PERIOD
 ROBOT_DIAGNOSTIC_UPDATE_FREQUENCY = 10
-
-RIO_CAN_BUS = CANBus(CANPort.CAN_S0)
 
 
 class RobotMode(Enum):
