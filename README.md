@@ -21,13 +21,31 @@ uv sync
 To simulate the robot:
 
 ```sh
-uv run -- robotpy --main src sim
+uv run sim
+```
+
+To simulate headless (no GUI):
+
+```sh
+uv run sim-nogui
+```
+
+To simulate headless with the Driver Station socket extension:
+
+```sh
+uv run sim-nogui-ds
 ```
 
 To replay a nanosecond `.wpilog` file in simulation, set `LOG_PATH`:
 
 ```sh
-LOG_PATH=/path/to/log/file.wpilog uv run -- robotpy --main src sim
+LOG_PATH=/path/to/log/file.wpilog uv run sim
+```
+
+To run replay watch:
+
+```sh
+LOG_PATH=/path/to/log/file.wpilog uv run watch
 ```
 
 To run the unit and lifecycle test suite:
@@ -39,7 +57,7 @@ uv run -- pytest -v
 To deploy to SystemCore / hardware:
 
 ```sh
-uv run -- robotpy --main src deploy
+uv run deploy
 ```
 
 ### Pre-Commit Checks
