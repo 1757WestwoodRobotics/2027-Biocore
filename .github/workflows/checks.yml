@@ -17,15 +17,14 @@ jobs:
         python-version: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
-      - uses: psf/black@stable
-        with:
-          options: "--check"
       - name: Install uv
         uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python-version }}
       # RobotPy 2027.1.0b1+ uses uv sync against PyPI prereleases (robotpy-pykit>=2027.0.0b1).
       - name: Analyze repo w/ Pylint
-        run: uv run -- pylint $(git ls-files 'src/*.py' 'src/**/*.py')
+        run: uv run lint
       - name: Type check repo w/ Mypy
-        run: uv run -- mypy src
+        run: uv run typecheck
+      - name: Check formatting w/ Black
+        run: uv run format-check
