@@ -1,14 +1,14 @@
 # 2027-BioCore
 
-Team 1757 generic swerve drivetrain + fixed-camera vision reference base targeting WPILib `2027.1.0b1`, SystemCore, and PyKit 2027.
+Team 1757 2027 Robot Code for BIOCORE
 
-[Chief Delphi](https://www.chiefdelphi.com/t/frc-1757-wolverines-2022-2023-build-thread/416564) | [The Blue Alliance](https://www.thebluealliance.com/team/1757) | [Website](https://whsrobotics.org)
+[The Blue Alliance](https://www.thebluealliance.com/team/1757) | [Website](https://whsrobotics.org)
 
 ## Installation
 
 ### Python & `uv`
 
-- Requires **Python 3.12+** (required by `wpilib 2027.0.0a8+`).
+- Requires **Python 3.12+**
 - Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - Sync dependencies:
 
