@@ -88,7 +88,6 @@ class VisionSubsystemIOLimelight(VisionSubsystemIO):
         self.orientation_publisher.set(
             [self.rotation_supplier().degrees(), 0, 0, 0, 0, 0]
         )
-        NetworkTableInstance.get_default().flush()
 
         tag_ids: list[int] = []
         pose_observations = self._read_observations(

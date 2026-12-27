@@ -1,6 +1,7 @@
 from collections.abc import Callable
 
 from commands2 import Subsystem
+from ntcore import NetworkTableInstance
 from pykit.logger import Logger
 from wpimath import Pose3d
 
@@ -12,11 +13,23 @@ from constants.vision import (
     XY_STD_DEV_COEFF,
 )
 from subsystems.vision.visionio import VisionSubsystemIO
+from subsystems.vision.visioniolimelight import VisionSubsystemIOLimelight
 from util import logtracer
 from util.robotposeestimator import VisionObservation
 
 # Number of April tags on the field — matches 32-bit uint32 bitmask
 _MAX_TAG_ID = 32
+
+
+def _decode_tag_mask(tags_mask: int) -> list[int]:
+    observed_tags: list[int] = []
+    while tags_mask:
+        lsb = tags_mask & -tags_mask
+        tag_id = lsb.bit_length()
+        if tag_id <= _MAX_TAG_ID:
+            observed_tags.append(tag_id)
+        tags_mask ^= lsb
+    return observed_tags
 
 
 class VisionSubsystem(Subsystem):
@@ -40,6 +53,9 @@ class VisionSubsystem(Subsystem):
         }
         self._field_length = FIELD_LENGTH
         self._field_width = FIELD_WIDTH
+        self._has_limelight = any(
+            isinstance(cam_io, VisionSubsystemIOLimelight) for cam_io in io
+        )
 
     # pylint:disable-next=too-many-locals
     def periodic(self) -> None:
@@ -47,6 +63,8 @@ class VisionSubsystem(Subsystem):
             for idx, (cam_io, inp) in enumerate(zip(self.io, self.inputs)):
                 cam_io.update_inputs(inp)
                 Logger.process_inputs(f"Vision/Camera{idx}", inp)
+            if self._has_limelight:
+                NetworkTableInstance.get_default().flush()
             logtracer.record("All Cameras UpdateInputs")
 
             all_tag_poses: list[Pose3d] = []
@@ -90,12 +108,7 @@ class VisionSubsystem(Subsystem):
                     linear_std_dev = XY_STD_DEV_COEFF * std_dev_factor
                     angular_std_dev = THETA_STD_DEV_COEFF * std_dev_factor
 
-                    tags_mask = int(observation.tags_list)
-                    observed_tags = [
-                        tag_id + 1
-                        for tag_id in range(_MAX_TAG_ID)
-                        if tags_mask & (1 << tag_id)
-                    ]
+                    observed_tags = _decode_tag_mask(int(observation.tags_list))
 
                     self.consumer(
                         VisionObservation(
