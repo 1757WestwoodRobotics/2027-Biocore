@@ -63,10 +63,16 @@ uv run deploy
 ### Pre-Commit Checks
 
 ```sh
-uv run -- black --check src
-uv run -- pylint $(find src -name '*.py' -not -path '*/.*')
-uv run -- mypy src
-uv run -- pytest -v
+uv run format-check
+uv run lint
+uv run typecheck
+uv run test
+```
+
+To auto-format code with `black`:
+
+```sh
+uv run format
 ```
 
 ## Pending 2027 Library Migrations
@@ -80,8 +86,3 @@ Several upstream FRC Python libraries do not yet have `2027` releases compatible
 3. **`photonlibpy` (optional if switching from Limelights to PhotonVision):**
    - Uncomment `photonlibpy` in `pyproject.toml` and `src/pyproject.toml`.
    - Remove the `try/except ImportError` guards in `src/subsystems/vision/visioniophoton.py` and `src/subsystems/vision/visioniophotonsim.py`, and instantiate `VisionSubsystemIOPhotonVision` / `VisionSubsystemIOPhotonSim` in `src/robotcontainer.py` if using PhotonVision cameras instead of `VisionSubsystemIOLimelight` / `VisionSubsystemIOSim`.
-4. **`robotpy-apriltag` (`AprilTagFieldLayout`):**
-   - Once `AprilTagFieldLayout` returns in `robotpy-apriltag`, `src/constants/vision.py` will automatically prefer it over `_AprilTagFieldLayoutDict` — you can delete `_AprilTagFieldLayoutDict` and update `kApriltagFieldLayout` to load your 2027 field JSON in `src/deploy/apriltags/`.
-5. **`robotpy-pykit-watch` & `pyfrc`:**
-   - Once `PyKitWatch` migrates to `robotpy_cli.2027` / `robotpy_sim.2027` (without conflicting `robotpy-cli~=2024.0` pins from `pyfrc`), uncomment `robotpy-pykit-watch` in `pyproject.toml` to restore `LOG_PATH=... uv run -- robotpy --main src watch`.
-   - Keep `pytest` lifecycle tests in `src/tests/pyfrc_test.py` (or re-evaluate `pyfrc` once its `robotpy-cli` pin matches `2027`).

@@ -36,6 +36,11 @@ sim-nogui = "tools.scripts:sim_nogui"
 sim-nogui-ds = "tools.scripts:sim_nogui_ds"
 deploy = "tools.scripts:deploy"
 watch = "tools.scripts:watch"
+format = "tools.scripts:format_code"
+format-check = "tools.scripts:format_check"
+lint = "tools.scripts:lint"
+typecheck = "tools.scripts:typecheck"
+test = "tools.scripts:test"
 
 [tool.uv]
 prerelease = "allow"

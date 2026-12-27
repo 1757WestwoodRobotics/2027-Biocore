@@ -7,12 +7,17 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 _SRC_DIR = str(_REPO_ROOT / "src")
 
 
-def _run(*args: str) -> None:
+def _run_module(module: str, *args: str, cwd: Path | None = None) -> None:
     raise SystemExit(
         subprocess.call(
-            [sys.executable, "-m", "robotpy", "--main", _SRC_DIR, *args, *sys.argv[1:]]
+            [sys.executable, "-m", module, *args, *sys.argv[1:]],
+            cwd=cwd,
         )
     )
+
+
+def _run(*args: str) -> None:
+    _run_module("robotpy", "--main", _SRC_DIR, *args)
 
 
 def _pre_deploy_event_hook() -> None:
@@ -65,3 +70,28 @@ def deploy() -> None:
 
 def watch() -> None:
     _run("watch")
+
+
+def format_code() -> None:
+    _run_module("black", _SRC_DIR, cwd=_REPO_ROOT)
+
+
+def format_check() -> None:
+    _run_module("black", "--check", _SRC_DIR, cwd=_REPO_ROOT)
+
+
+def lint() -> None:
+    src_root = _REPO_ROOT / "src"
+    files = sorted(
+        str(p)
+        for p in src_root.rglob("*.py")
+        if not any(part.startswith(".") for part in p.relative_to(src_root).parts)
+    )
+    _run_module("pylint", *files, cwd=_REPO_ROOT)
+
+
+def typecheck() -> None:
+    _run_module("mypy", _SRC_DIR, cwd=_REPO_ROOT)
+
+def test() -> None:
+    _run_module("pytest", "-v", cwd=_REPO_ROOT)
