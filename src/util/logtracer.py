@@ -12,7 +12,7 @@ _PREFIX: str = ""
 def reset_outer(prefix: str) -> None:
     """Start timing an outer traced section."""
     global _OUTER_START, _PREFIX  # pylint: disable=global-statement
-    _OUTER_START = RobotController.get_time()
+    _OUTER_START = RobotController.get_monotonic_time()
     _PREFIX = prefix
     reset()
 
@@ -20,13 +20,13 @@ def reset_outer(prefix: str) -> None:
 def reset() -> None:
     """Reset the inner step timer."""
     global _INNER_START  # pylint: disable=global-statement
-    _INNER_START = RobotController.get_time()
+    _INNER_START = RobotController.get_monotonic_time()
 
 
 def record(action: str) -> None:
     """Log elapsed milliseconds since the previous inner mark."""
     global _INNER_START  # pylint: disable=global-statement
-    now = RobotController.get_time()
+    now = RobotController.get_monotonic_time()
     Logger.record_output(
         f"LogTracer/{_PREFIX}/{action}MS", (now - _INNER_START) / 1_000_000.0
     )
@@ -35,7 +35,7 @@ def record(action: str) -> None:
 
 def record_total() -> None:
     """Log total elapsed milliseconds since `reset_outer`."""
-    now = RobotController.get_time()
+    now = RobotController.get_monotonic_time()
     Logger.record_output(
         f"LogTracer/{_PREFIX}/TotalMS", (now - _OUTER_START) / 1_000_000.0
     )

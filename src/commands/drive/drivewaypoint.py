@@ -127,7 +127,7 @@ class DriveWaypoint(Command):
             absolute_output, DriveSubsystem.CoordinateMode.FIELD_RELATIVE
         )
 
-    @autolog_output("waypoint/atPosition")
+    @autolog_output(key="waypoint/atPosition")
     def at_position(self) -> bool:
         return (
             self.x_controller.at_goal()

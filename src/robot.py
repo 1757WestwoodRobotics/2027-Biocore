@@ -7,9 +7,11 @@ import commands2
 from commands2.commandscheduler import CommandScheduler
 from phoenix6.signal_logger import SignalLogger
 import phoenix6.unmanaged
+from pykit.logfileutil import LogFileUtil
 from pykit.loggedopmoderobot import LoggedOpModeRobot
 from pykit.logger import Logger
 from pykit.networktables.nt4publisher import NT4Publisher
+from pykit.wpilog.usbdriveutil import USBDriveUtil
 from pykit.wpilog.wpilogreader import WPILOGReader
 from pykit.wpilog.wpilogwriter import WPILOGWriter
 import wpilib
@@ -37,11 +39,9 @@ class Orion(LoggedOpModeRobot):
 
         match ROBOT_MODE:
             case RobotMode.REAL:
-                self._record_deploy_metadata()
+                Logger.record_deploy_metadata()
                 Logger.add_data_receiver(NT4Publisher(True))
-                usb_mount = "/U"
-                if os.path.ismount(usb_mount) or os.path.exists(usb_mount):
-                    os.makedirs(os.path.join(usb_mount, "logs"), exist_ok=True)
+                if USBDriveUtil.is_usb_mounted("/U"):
                     Logger.add_data_receiver(WPILOGWriter())
                 else:
                     fallback_dir = "/home/lvuser/pyLogs"
@@ -57,7 +57,9 @@ class Orion(LoggedOpModeRobot):
                 log_path = os.path.abspath(os.environ["LOG_PATH"])
                 print(f"Starting log from {log_path}")
                 Logger.set_replay_source(WPILOGReader(log_path))
-                Logger.add_data_receiver(WPILOGWriter(log_path[:-7] + "_sim.wpilog"))
+                Logger.add_data_receiver(
+                    WPILOGWriter(LogFileUtil.add_path_suffix(log_path, "_sim"))
+                )
         Logger.start()
 
         boot_start = time.monotonic()
@@ -87,23 +89,6 @@ class Orion(LoggedOpModeRobot):
 
         self.add_opmode_select_listener(on_select)
         self.add_opmode_close_listener(on_close)
-
-    @staticmethod
-    def _record_deploy_metadata() -> None:
-        deploy_config = wpilib.deployinfo.get_deploy_data()
-        if deploy_config is None:
-            return
-        fields = (
-            ("Deploy Host", "deploy-host"),
-            ("Deploy User", "deploy-user"),
-            ("Deploy Date", "deploy-date"),
-            ("Code Path", "code-path"),
-            ("Git Hash", "git-hash"),
-            ("Git Branch", "git-branch"),
-            ("Git Description", "git-desc"),
-        )
-        for label, key in fields:
-            Logger.record_metadata(label, deploy_config.get(key, ""))
 
     def _init_scheduler(self) -> None:
         SignalLogger.enable_auto_logging(False)
@@ -136,13 +121,13 @@ class Orion(LoggedOpModeRobot):
         elasticlib.select_tab("PREFLIGHT")
 
     def robot_periodic(self) -> None:
-        periodic_start = wpilib.RobotController.get_time()
+        periodic_start = wpilib.RobotController.get_monotonic_time()
         phoenixutil.update_signals()
-        phoenix_update = wpilib.RobotController.get_time()
+        phoenix_update = wpilib.RobotController.get_monotonic_time()
         self.container.robot_periodic()
-        robot_periodic = wpilib.RobotController.get_time()
+        robot_periodic = wpilib.RobotController.get_monotonic_time()
         CommandScheduler.get_instance().run()
-        scheduler_update = wpilib.RobotController.get_time()
+        scheduler_update = wpilib.RobotController.get_monotonic_time()
 
         Logger.record_output(
             "Timing/RobotPeriodic/PhoenixUpdateMS",

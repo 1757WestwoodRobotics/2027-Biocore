@@ -1,5 +1,5 @@
-import os
-
+from pykit.logger import Logger
+from pykit.wpilog.usbdriveutil import USBDriveUtil
 from wpimath import Pose2d
 import wpilib
 from wpiutil import Alert
@@ -98,13 +98,23 @@ class RobotContainer:
             "No USB Drive in robot!",
             Alert.Level.HIGH,
         )
-        if wpilib.RobotBase.is_real() and not os.path.exists("/U/logs"):
-            self.usb_alert.set(True)
         self.preflight_alert = get_or_create_alert(
             "Alerts",
             "preflight-incomplete",
             "preflight checking not complete",
             Alert.Level.HIGH,
+        )
+        self.receiver_queue_alert = get_or_create_alert(
+            "Alerts",
+            "logger-queue-fault",
+            "Logger receiver queue full; frames dropped.",
+            Alert.Level.HIGH,
+        )
+        self.console_fault_alert = get_or_create_alert(
+            "Alerts",
+            "logger-console-fault",
+            "SystemCore console capture failed.",
+            Alert.Level.MEDIUM,
         )
 
         self.preflight = PreflightChecklist()
@@ -115,7 +125,7 @@ class RobotContainer:
         wpilib.DriverStationBackend.silence_joystick_connection_alert(True)
 
     def disabled_periodic(self) -> None:
-        self.preflight.update()
+        Logger.run_every_n(10, self.preflight.update)
 
     def robot_periodic(self) -> None:
         RobotState.periodic(
@@ -125,7 +135,7 @@ class RobotContainer:
             self.drive.get_field_relative_speeds(),
             self.drive.get_module_positions(),
         )
-        self.update_alerts()
+        Logger.run_every_n(10, self.update_alerts)
 
     def configure_button_bindings(self) -> None:
         self.drive.set_default_command(
@@ -162,3 +172,9 @@ class RobotContainer:
         )
         self.dead_in_the_water_alert.set(not self.auto_selected)
         self.preflight_alert.set(not self.preflight.is_complete)
+        if wpilib.RobotBase.is_real():
+            Logger.run_every_n(
+                50, lambda: self.usb_alert.set(not USBDriveUtil.is_usb_mounted("/U"))
+            )
+        self.receiver_queue_alert.set(Logger.get_receiver_queue_fault())
+        self.console_fault_alert.set(Logger.get_console_fault())
