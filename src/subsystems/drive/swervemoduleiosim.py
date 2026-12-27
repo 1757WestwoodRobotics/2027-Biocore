@@ -7,6 +7,7 @@ from wpimath import DCMotor, Models
 from constants import ROBOT_UPDATE_PERIOD
 from constants.drive import SwerveModuleConfig
 from constants.sim import SIM_MOTOR_RESISTANCE
+from simulation import SimulatedBattery
 from subsystems.drive.swervemoduleio import SwerveModuleIO
 from subsystems.drive.swervemoduleiotalonfx import SwerveModuleIOCTRE
 from util.convenientmath import clamp
@@ -27,12 +28,14 @@ class SwerveModuleIOSim(SwerveModuleIOCTRE):
             ),
             self.drive_motor_model,
         )
+        SimulatedBattery.add_motor(self.drive_sim)
         self.steer_sim = DCMotorSim(
             Models.angular_position_from_physical_constants(
                 self.steer_motor_model, 0.004, config.steer_gearing
             ),
             self.steer_motor_model,
         )
+        SimulatedBattery.add_motor(self.steer_sim)
 
         self.wheel_motor_sim, self.steer_motor_sim, self.steer_encoder_sim = (
             self.get_simulator()
@@ -44,8 +47,12 @@ class SwerveModuleIOSim(SwerveModuleIOCTRE):
         encoder_sim = self.steer_encoder_sim()
         sim_voltage = RobotController.get_battery_voltage()
 
-        self.drive_sim.set_input_voltage(clamp(wheel_sim.motor_voltage, -12, 12))
-        self.steer_sim.set_input_voltage(clamp(steer_sim.motor_voltage, -12, 12))
+        self.drive_sim.set_input_voltage(
+            SimulatedBattery.clamp_voltage(wheel_sim.motor_voltage)
+        )
+        self.steer_sim.set_input_voltage(
+            SimulatedBattery.clamp_voltage(steer_sim.motor_voltage)
+        )
         self.drive_sim.update(ROBOT_UPDATE_PERIOD)
         self.steer_sim.update(ROBOT_UPDATE_PERIOD)
 
