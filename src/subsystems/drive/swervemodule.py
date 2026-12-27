@@ -13,12 +13,9 @@ class SwerveModule:
         self.name = name
         self.io = io
         self.inputs = SwerveModuleIO.SwerveModuleIOInputs()
-        self.prev_position = SwerveModulePosition()
 
     def periodic(self) -> None:
         with logtracer.trace(f"SwerveModule/{self.name}"):
-            self.prev_position = self.position
-            logtracer.record("GetPosition")
             self.io.update_inputs(self.inputs)
             logtracer.record("UpdateInputs")
             Logger.process_inputs(f"Drive/Module{self.name}", self.inputs)

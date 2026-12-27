@@ -40,7 +40,10 @@ class SwerveModuleIOCTRE(SwerveModuleIO):
     def __init__(self, name: str, config: SwerveModuleConfig) -> None:
         super().__init__(name)
         print(f"Initializing swerve module: {self.name}")
+        self.name = name
         self.config = config
+        self._angle_target_key = f"Drive/{name}/AngleTarget"
+        self._drive_target_key = f"Drive/{name}/DriveTarget"
         self.encoder_offset = config.encoder_offset
         self.drive_motor = TalonFX(config.drive_motor_id, config.canbus)
         self.steer_motor = TalonFX(config.steer_motor_id, config.canbus)
@@ -187,14 +190,14 @@ class SwerveModuleIOCTRE(SwerveModuleIO):
 
     def set_swerve_angle_target(self, swerve_angle_target: Rotation2d) -> None:
         target_rotations = swerve_angle_target.radians() / math.tau
-        Logger.record_output(f"Drive/{self.name}/AngleTarget", target_rotations)
+        Logger.record_output(self._angle_target_key, target_rotations)
         self.steer_motor.set_control(self.steer_request.with_position(target_rotations))
 
     def set_wheel_linear_velocity_target(
         self, wheel_linear_velocity_target: float
     ) -> None:
         target_rps = wheel_linear_velocity_target / math.tau
-        Logger.record_output(f"Drive/{self.name}/DriveTarget", target_rps)
+        Logger.record_output(self._drive_target_key, target_rps)
         self.drive_motor.set_control(self.drive_request.with_velocity(target_rps))
 
     def get_simulator(

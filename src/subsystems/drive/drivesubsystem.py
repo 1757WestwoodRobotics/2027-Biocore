@@ -47,6 +47,13 @@ from subsystems.drive.swervemodule import SwerveModule
 from subsystems.drive.swervemoduleio import SwerveModuleIO
 from util import convenientmath, logtracer
 
+_DEFENSE_WHEEL_ANGLES: tuple[Rotation2d, Rotation2d, Rotation2d, Rotation2d] = (
+    FRONT_LEFT_WHEEL_POSITION.angle() or Rotation2d(),
+    FRONT_RIGHT_WHEEL_POSITION.angle() or Rotation2d(),
+    BACK_LEFT_WHEEL_POSITION.angle() or Rotation2d(),
+    BACK_RIGHT_WHEEL_POSITION.angle() or Rotation2d(),
+)
+
 
 @autologgable_output
 class DriveSubsystem(Subsystem):
@@ -129,15 +136,9 @@ class DriveSubsystem(Subsystem):
         return self.raw_gyro_rotation
 
     def defense_state(self) -> None:
-        wheel_positions = (
-            FRONT_LEFT_WHEEL_POSITION,
-            FRONT_RIGHT_WHEEL_POSITION,
-            BACK_LEFT_WHEEL_POSITION,
-            BACK_RIGHT_WHEEL_POSITION,
-        )
-        for module, wheel_pos in zip(self.modules, wheel_positions):
+        for module, angle in zip(self.modules, _DEFENSE_WHEEL_ANGLES):
             module.set_wheel_linear_velocity_target(0)
-            module.set_swerve_angle_target(wheel_pos.angle() or Rotation2d())
+            module.set_swerve_angle_target(angle)
 
     @autolog_output(key="Robot/relSpeeds")
     def get_robot_relative_speeds(self) -> ChassisVelocities:
