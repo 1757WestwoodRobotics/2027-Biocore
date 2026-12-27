@@ -5,6 +5,7 @@ import sys
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _SRC_DIR = str(_REPO_ROOT / "src")
+_TOOLS_DIR = str(_REPO_ROOT / "tools")
 
 
 def _run_module(module: str, *args: str, cwd: Path | None = None) -> None:
@@ -73,11 +74,11 @@ def watch() -> None:
 
 
 def format_code() -> None:
-    _run_module("black", _SRC_DIR, cwd=_REPO_ROOT)
+    _run_module("black", _SRC_DIR, _TOOLS_DIR, cwd=_REPO_ROOT)
 
 
 def format_check() -> None:
-    _run_module("black", "--check", _SRC_DIR, cwd=_REPO_ROOT)
+    _run_module("black", "--check", _SRC_DIR, _TOOLS_DIR, cwd=_REPO_ROOT)
 
 
 def lint() -> None:
@@ -91,7 +92,8 @@ def lint() -> None:
 
 
 def typecheck() -> None:
-    _run_module("mypy", _SRC_DIR, cwd=_REPO_ROOT)
+    _run_module("mypy", _SRC_DIR, _TOOLS_DIR, cwd=_REPO_ROOT)
+
 
 def test() -> None:
     _run_module("pytest", "-v", cwd=_REPO_ROOT)
