@@ -57,7 +57,6 @@ class VisionSubsystem(Subsystem):
             isinstance(cam_io, VisionSubsystemIOLimelight) for cam_io in io
         )
 
-    # pylint:disable-next=too-many-locals
     def periodic(self) -> None:
         with logtracer.trace("VisionSubsystem"):
             for idx, (cam_io, inp) in enumerate(zip(self.io, self.inputs)):

@@ -42,7 +42,6 @@ class VisionObservation:
 class RobotPoseEstimator:
     """Estimates the robot pose using odometry and fixed-camera vision measurements."""
 
-    # pylint:disable-next=too-many-arguments, too-many-positional-arguments
     def __init__(
         self,
         kinematics: SwerveDrive4Kinematics,

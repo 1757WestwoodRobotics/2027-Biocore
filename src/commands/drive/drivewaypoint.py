@@ -40,7 +40,6 @@ from util.controltype import AnalogInput
 class DriveWaypoint(Command):
     """Profiled PID drive-to-pose command with tunable gains and joystick nudge."""
 
-    # pylint:disable-next=too-many-instance-attributes
     def __init__(
         self,
         drive: DriveSubsystem,

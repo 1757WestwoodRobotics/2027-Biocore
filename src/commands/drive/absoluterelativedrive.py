@@ -14,7 +14,6 @@ from subsystems.drive.drivesubsystem import DriveSubsystem
 class AbsoluteRelativeDrive(Command):
     """Field-relative translation with absolute heading-stick rotation control."""
 
-    # pylint:disable-next=too-many-arguments, too-many-positional-arguments
     def __init__(
         self,
         drive: DriveSubsystem,

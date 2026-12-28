@@ -36,7 +36,7 @@ from util import phoenixutil
 class SwerveModuleIOCTRE(SwerveModuleIO):
     """CTRE TalonFX + CANcoder hardware implementation of `SwerveModuleIO`."""
 
-    # pylint: disable-next=too-many-instance-attributes, too-many-statements
+    # pylint: disable-next=too-many-statements
     def __init__(self, name: str, config: SwerveModuleConfig) -> None:
         super().__init__(name)
         print(f"Initializing swerve module: {self.name}")
