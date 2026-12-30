@@ -79,10 +79,7 @@ uv run format
 
 Several upstream FRC Python libraries do not yet have `2027` releases compatible with `wpilib 2027.1.0b1`. Once full 2027 releases ship, complete the following migrations:
 
-2. **`robotpy-pathplannerlib`:**
+1. **`robotpy-pathplannerlib`:**
    - Uncomment `robotpy-pathplannerlib` in `pyproject.toml` and `src/pyproject.toml`.
    - Remove the `try/except ImportError` fallbacks and stub classes in `src/constants/trajectory.py`, `src/subsystems/drive/drivesubsystem.py`, `src/robot.py`, and `src/opmodes/auto.py`.
    - Update `src/deploy/pathplanner/` autos/paths for the 2027 robot geometry and any new subsystem `NamedCommands`.
-3. **`photonlibpy` (optional if switching from Limelights to PhotonVision):**
-   - Uncomment `photonlibpy` in `pyproject.toml` and `src/pyproject.toml`.
-   - Remove the `try/except ImportError` guards in `src/subsystems/vision/visioniophoton.py` and `src/subsystems/vision/visioniophotonsim.py`, and instantiate `VisionSubsystemIOPhotonVision` / `VisionSubsystemIOPhotonSim` in `src/robotcontainer.py` if using PhotonVision cameras instead of `VisionSubsystemIOLimelight` / `VisionSubsystemIOSim`.

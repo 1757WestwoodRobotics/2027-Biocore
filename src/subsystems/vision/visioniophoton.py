@@ -1,10 +1,6 @@
+from photonlibpy import PhotonCamera
 from wpimath import Pose3d, Transform3d
 from wpiutil.wpistruct import uint32
-
-try:
-    from photonlibpy import PhotonCamera
-except ImportError:
-    PhotonCamera = None
 
 from constants.field import FIELD
 from subsystems.vision.visionio import (
@@ -16,11 +12,9 @@ from util import logtracer
 
 
 class VisionSubsystemIOPhotonVision(VisionSubsystemIO):
-    """Guarded PhotonVision camera IO (awaiting `photonlibpy` 2027 release)."""
+    """PhotonVision camera IO."""
 
     def __init__(self, name: str, robot_to_camera: Transform3d) -> None:
-        if PhotonCamera is None:
-            raise RuntimeError("photonlibpy is not installed in this 2027 environment.")
         super().__init__()
         self.camera = PhotonCamera(name)
         self.robot_to_camera = robot_to_camera

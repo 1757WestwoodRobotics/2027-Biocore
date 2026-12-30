@@ -28,7 +28,7 @@ components = [
 # Other pip packages to install
 requires = [
     "robotpy-pykit",
-    # "photonlibpy>=2027.0.0a2",  # pending 2027 release
+    "photonlibpy>=2027.0.0b1",
     # "robotpy-pathplannerlib>=2027.0.0a1",  # pending 2027 release
     "phoenix6>=26.70.0a2",
 ]

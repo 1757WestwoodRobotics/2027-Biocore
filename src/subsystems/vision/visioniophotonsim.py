@@ -1,31 +1,23 @@
 from collections.abc import Callable
-from typing import Any
 
+from photonlibpy.simulation import (
+    PhotonCameraSim,
+    SimCameraProperties,
+    VisionSystemSim,
+)
 from pykit.logger import Logger
 from wpimath import Pose2d, Transform3d
 
-try:
-    from photonlibpy.simulation import (
-        PhotonCameraSim,
-        SimCameraProperties,
-        VisionSystemSim,
-    )
-except ImportError:
-    PhotonCameraSim = None
-    SimCameraProperties = None
-    VisionSystemSim = None
-
 from constants.field import FIELD
-from constants.vision import FIELD_TAGS
 from subsystems.vision.visionio import VisionSubsystemIO
 from subsystems.vision.visioniophoton import VisionSubsystemIOPhotonVision
 from util.convenientmath import pose3d_from_2d
 
 
 class VisionSubsystemIOPhotonSim(VisionSubsystemIOPhotonVision):
-    """Guarded PhotonVision simulation IO (awaiting `photonlibpy` 2027 release)."""
+    """PhotonVision simulation IO."""
 
-    vision_sim: Any = None
+    vision_sim: VisionSystemSim | None = None
 
     def __init__(
         self,
@@ -33,18 +25,12 @@ class VisionSubsystemIOPhotonSim(VisionSubsystemIOPhotonVision):
         robot_to_camera: Transform3d,
         pose_supplier: Callable[[], Pose2d],
     ) -> None:
-        if (
-            VisionSystemSim is None
-            or SimCameraProperties is None
-            or PhotonCameraSim is None
-        ):
-            raise RuntimeError("photonlibpy is not installed in this 2027 environment.")
         super().__init__(name, robot_to_camera)
         self.pose_supplier = pose_supplier
 
         if VisionSubsystemIOPhotonSim.vision_sim is None:
             VisionSubsystemIOPhotonSim.vision_sim = VisionSystemSim("main")
-            VisionSubsystemIOPhotonSim.vision_sim.addAprilTags(FIELD_TAGS)
+            VisionSubsystemIOPhotonSim.vision_sim.addAprilTags(FIELD)
 
         camera_properties = SimCameraProperties.OV9281_1920_1080()
         self.camera_sim = PhotonCameraSim(self.camera, camera_properties, FIELD)
